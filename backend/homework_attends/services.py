@@ -329,27 +329,32 @@ def get_monthly_attendance_data(group, month, year):
     lesson_dates = group.get_lesson_dates(year, month)
     date_list = [d for d in lesson_dates if d <= report_end_day]
     
-    # Shu oyda guruhda bo'lgan barcha o'quvchilar (faol, oy ichida ko'chirilgan yoki oy davomida davomati mavjud bo'lganlar)
+    # Group reports describe the current roster. Historical attendance must not
+    # reintroduce a removed member (including students still active elsewhere).
+    # Keep their attendance in the database for individual historical reports.
     month_enrollments = group.enrollments.filter(
         joined_at__date__lte=last_day,
-        student__is_archived=False
-    ).filter(
-        models.Q(is_active=True) | models.Q(left_at__date__gte=first_day) | models.Q(left_at__isnull=True)
+        is_active=True,
+        left_at__isnull=True,
+        student__is_active=True,
+        student__is_archived=False,
     )
     month_student_ids = set(month_enrollments.values_list('student_id', flat=True))
+    from groups.models import Student
+    # Legacy primary-group members without an enrollment are still valid.
+    legacy_ids = Student.objects.filter(
+        group=group, is_active=True, is_archived=False, joined_at__date__lte=last_day,
+    ).exclude(enrollments__group=group).values_list('pk', flat=True)
+    eligible_ids = month_student_ids | set(legacy_ids)
     
     attendances_month = Attendance.objects.filter(
         group=group,
         date__range=[first_day, report_end_day],
-        student__is_archived=False
+        student_id__in=eligible_ids,
     )
-    att_student_ids = set(attendances_month.values_list('student_id', flat=True))
-    
-    eligible_ids = (month_student_ids | att_student_ids) - {None}
-    from groups.models import Student
     students = Student.objects.filter(
         id__in=eligible_ids, 
-        is_archived=False, 
+        is_archived=False, is_active=True,
     ).order_by('full_name')
     
     attendances = (

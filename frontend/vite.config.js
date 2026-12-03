@@ -13,7 +13,7 @@ import { VitePWA } from 'vite-plugin-pwa';
  *
  * 2. globPatterns ga woff (woff2 bilan birga) qo'shildi.
  *
- * 3. Tenant HTML always requires live server admission.
+ * 3. Cache the app shell for offline reloads; TenantAccessGate verifies admission.
  *
  * 4. cleanupOutdatedCaches: true — eski Service Worker keshlarini tozalaydi.
  *    Bu yangi deploy dan keyin qurilmalarda eski kesh qolmasligini ta'minlaydi.
@@ -77,11 +77,12 @@ export default defineConfig({
       },
 
       workbox: {
-        // Tenant HTML must always pass server admission; never serve a cached SPA shell.
-        navigateFallback: null,
+        // Cached shell supports deep-link reloads without a network. The React
+        // gate still requires a previous admission and revokes it on denial.
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/media(?:\/|$)/, /^\/adminn(?:\/|$)/],
 
-        // Public assets remain cacheable; HTML always requires live admission.
-        globPatterns: ['**/*.{js,css,ico,png,svg,woff,woff2,ttf,eot}'],
+        globPatterns: ['**/*.{html,js,css,ico,png,svg,woff,woff2,ttf,eot}'],
 
         // BUG FIX: Eski keshlarni tozalash — yangi deploy dan keyin muammo bo'lmasin
         cleanupOutdatedCaches: true,

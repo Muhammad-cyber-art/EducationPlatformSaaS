@@ -160,9 +160,15 @@ It requires no JWT and does not activate a tenant database schema.
 The Vite development server and production reverse proxy deny tenant HTML before
 serving the SPA. The React admission gate also checks before mounting CRM routes,
 reacts immediately to `TENANT_INACTIVE`, and rechecks every 15 seconds and on focus.
-Public JS/CSS and service-worker updates remain available. HTML is no longer
-precached or served through the PWA navigation fallback. If admission cannot be
-verified, tenant routes stay closed, including offline starts.
+The production PWA precaches the app shell and route assets, including HTML, so
+previously admitted tenants can reload deep links offline. A successful admission
+is remembered for up to seven days per exact host/local tenant alias. Network
+errors and timeouts use that admission without renewing it; first-time offline
+starts require an online visit. Explicit server/API denials immediately revoke
+the admission. Offline devices learn about new blocks on reconnection. API, media
+and Django admin paths are excluded from the navigation fallback. Vite development
+mode does not install a service worker: test offline reloads using a production
+build served on localhost or HTTPS after the service worker has activated.
 
 Deploy backend and frontend together, then validate and reload the reverse proxy:
 
@@ -174,3 +180,8 @@ docker compose exec nginx nginx -s reload
 
 No database migration is needed for page admission. Existing clients need the
 updated frontend/service worker before the client-side guard can take effect.
+
+Group monthly attendance reports (JSON and Excel) use active, non-archived current
+memberships, including frozen members. Removed memberships and attendance-only
+historical rows cannot add a student back to the group report. Their attendance
+records remain stored for individual history. No database migration is required.

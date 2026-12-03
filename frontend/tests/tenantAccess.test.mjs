@@ -1,10 +1,10 @@
 import { createServer } from 'node:http';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTenantAccessMonitor, needsTenantAccessCheck, tenantAccessRequest, TENANT_ACCESS_DENIED_EVENT } from '../src/utils/tenantAccess.js';
+import { createTenantAccessCache, createTenantAccessMonitor, needsTenantAccessCheck, tenantAccessRequest, TENANT_ACCESS_DENIED_EVENT } from '../src/utils/tenantAccess.js';
 import { tenantAccessPlugin } from '../tenantAccessPlugin.js';
 
-function harness(check) {
+function harness(check, options = {}) {
   const states = [];
   const events = new EventTarget();
   let interval;
@@ -16,7 +16,7 @@ function harness(check) {
     setTimeout(fn) { const id = ++timerId; timeouts.set(id, fn); return id; },
     clearTimeout(id) { timeouts.delete(id); },
   };
-  const monitor = createTenantAccessMonitor({ check, onChange: state => states.push(state), events, timers });
+  const monitor = createTenantAccessMonitor({ check, onChange: state => states.push(state), events, timers, ...options });
   return { monitor, events, states, tick: () => interval?.(), timeout: () => [...timeouts.values()][0]?.() };
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -68,6 +68,89 @@ test('network failure or offline cached page cannot admit app', async () => {
   assert.equal(h.states.at(-1), 'unavailable');
   h.events.dispatchEvent(new Event('offline'));
   assert.equal(h.states.at(-1), 'unavailable');
+  h.monitor.stop();
+});
+
+function admissionStorage() {
+  const values = new Map();
+  return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+}
+const schoolLocation = { host: 'school.chronous.uz', hostname: 'school.chronous.uz', search: '' };
+
+test('online admission survives disconnect and an offline reload without remounting to unavailable', async () => {
+  const storage = admissionStorage();
+  const cache = createTenantAccessCache({ storage, location: schoolLocation });
+  const h = harness(async () => true, { cache });
+  h.monitor.start(); await flush();
+  h.events.dispatchEvent(new Event('offline'));
+  assert.equal(h.states.at(-1), 'offline');
+  assert.ok(!h.states.includes('unavailable'));
+  h.monitor.stop();
+  const reloaded = harness(async () => { throw new Error('must not fetch'); }, {
+    cache: createTenantAccessCache({ storage, location: schoolLocation }), isOnline: () => false,
+  });
+  reloaded.monitor.start(); await flush();
+  assert.equal(reloaded.states.at(-1), 'offline');
+  reloaded.monitor.stop();
+});
+
+test('admitted page tolerates network errors and timeouts then rechecks on reconnect', async () => {
+  let mode = 'allowed';
+  const h = harness(() => mode === 'timeout' ? new Promise(() => {}) : mode === 'error' ? Promise.reject(new Error('network')) : Promise.resolve(true));
+  h.monitor.start(); await flush();
+  mode = 'error'; h.tick(); await flush();
+  assert.equal(h.states.at(-1), 'offline');
+  mode = 'timeout'; h.tick(); h.timeout(); await flush();
+  assert.equal(h.states.at(-1), 'offline');
+  mode = 'allowed'; h.events.dispatchEvent(new Event('online')); await flush();
+  assert.equal(h.states.at(-1), 'allowed');
+  h.monitor.stop();
+});
+
+test('explicit denial revokes offline admission across reloads and defeats stale success', async () => {
+  const cache = createTenantAccessCache({ storage: admissionStorage(), location: schoolLocation });
+  cache.grant();
+  let complete;
+  const h = harness(() => new Promise(resolve => { complete = resolve; }), { cache });
+  h.monitor.start();
+  h.events.dispatchEvent(new Event(TENANT_ACCESS_DENIED_EVENT));
+  complete(true); await flush();
+  h.events.dispatchEvent(new Event('offline'));
+  assert.equal(h.states.at(-1), 'unavailable');
+  assert.equal(cache.read(), false);
+  h.monitor.stop();
+  const reloaded = harness(async () => false, { cache, isOnline: () => false });
+  reloaded.monitor.start();
+  assert.equal(reloaded.states.at(-1), 'unavailable');
+  reloaded.monitor.stop();
+});
+
+test('offline grant expires without renewal and cannot cross tenant hosts or localhost aliases', () => {
+  const storage = admissionStorage();
+  let now = 1000;
+  const options = { storage, now: () => now, maxAgeMs: 100 };
+  const cache = createTenantAccessCache({ ...options, location: schoolLocation });
+  cache.grant();
+  assert.equal(cache.read(), true);
+  assert.equal(createTenantAccessCache({ ...options, location: { ...schoolLocation, host: 'other.chronous.uz' } }).read(), false);
+  now += 100;
+  assert.equal(cache.read(), false);
+  const local = { host: 'localhost:5173', hostname: 'localhost', search: '?subdomain=a' };
+  createTenantAccessCache({ ...options, location: local }).grant();
+  assert.equal(createTenantAccessCache({ ...options, location: { ...local, search: '?subdomain=b' } }).read(), false);
+});
+
+test('server denial after reconnect closes a previously admitted offline page', async () => {
+  let allowed = true;
+  const cache = createTenantAccessCache({ storage: admissionStorage(), location: schoolLocation });
+  const h = harness(async () => allowed, { cache });
+  h.monitor.start(); await flush();
+  h.events.dispatchEvent(new Event('offline'));
+  assert.equal(h.states.at(-1), 'offline');
+  allowed = false;
+  h.events.dispatchEvent(new Event('online')); await flush();
+  assert.equal(h.states.at(-1), 'unavailable');
+  assert.equal(cache.read(), false);
   h.monitor.stop();
 });
 test('timed-out check cannot reopen after abort', async () => {
