@@ -44,7 +44,7 @@ export default function GlobalStudentComponent() {
  />
 
  {/* RESULT AREA */}
- <div className="min-h-[500px]">
+ <div className="min-h-[400px] pb-24 md:pb-8">
  {!searchTerm.trim() ? (
  <div style={{ display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:'100px 0', opacity: 0.6 }}>
  <div style={{ width:'80px', height:'80px', borderRadius:'24px', background:'var(--gold-dim)', display:'flex', alignItems:'center', justifyContent:'center', marginBottom:'24px' }}>
@@ -60,7 +60,7 @@ export default function GlobalStudentComponent() {
  <Loader2 size={40} className="animate-spin" color="var(--gold)" />
  </div>
  ) : (
- <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+ <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3">
  {students.map((s) => (
  <GlobalStudentCard 
  key={s.id} 

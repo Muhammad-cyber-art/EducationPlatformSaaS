@@ -374,6 +374,114 @@ class FinanceAbsentStudentsEndpointTests(APITestCase):
         self.assertEqual(tx.payment_method, 'cash')
         self.assertEqual(tx.branch, self.branch)
 
+    def test_cashier_pay_partial_and_custom_modes(self):
+        """Kassadan bo'lib to'lash va belgilangan (custom) to'lov rejimlari to'g'ri ishlashi kerak"""
+        g_part = Group.objects.create(name="Math Part", branch=self.branch, monthly_price=Decimal('200000'))
+        g_cust = Group.objects.create(name="Math Custom", branch=self.branch, monthly_price=Decimal('200000'))
+        s_part = Student.objects.create(full_name="Partial Stud", group=g_part, branch=self.branch)
+        s_cust = Student.objects.create(full_name="Custom Stud", group=g_cust, branch=self.branch)
+        self.client.force_authenticate(user=self.admin)
+        month_str = timezone.now().date().replace(day=1).strftime("%Y-%m-%d")
+        pay_url = reverse('student-payment-cashier-pay')
+
+        # 1. Bo'lib to'lash (120,000 / 200,000): is_partial=True, is_paid=False, remaining=80,000
+        res_part = self.client.post(pay_url, {
+            'student_id': s_part.id,
+            'group_id': g_part.id,
+            'month': month_str,
+            'amount': '120000',
+            'payment_method': 'cash',
+            'is_partial_payment': 'true',
+            'is_full_amount': 'false',
+            'is_custom_amount': 'false',
+            'pay_full_month': 'false',
+            'ignore_refund': 'false',
+            'is_receiptless': 'true',
+        })
+        self.assertEqual(res_part.status_code, status.HTTP_200_OK)
+        p_part = Payment.objects.get(student=s_part, group=g_part)
+        self.assertTrue(p_part.is_partial)
+        self.assertFalse(p_part.is_paid)
+        self.assertEqual(p_part.paid_amount, Decimal('120000'))
+        self.assertEqual(p_part.remaining_amount, Decimal('80000'))
+
+        # 2. Belgilangan to'lov (120,000 bilan oyni yopish): is_custom_amount=True
+        res_cust = self.client.post(pay_url, {
+            'student_id': s_cust.id,
+            'group_id': g_cust.id,
+            'month': month_str,
+            'amount': '120000',
+            'payment_method': 'cash',
+            'is_partial_payment': 'false',
+            'is_full_amount': 'false',
+            'is_custom_amount': 'true',
+            'pay_full_month': 'false',
+            'ignore_refund': 'true',
+            'is_receiptless': 'true',
+        })
+        self.assertEqual(res_cust.status_code, status.HTTP_200_OK)
+        p_cust = Payment.objects.get(student=s_cust, group=g_cust)
+        self.assertTrue(p_cust.is_paid)
+        self.assertFalse(p_cust.is_partial)
+        self.assertEqual(p_cust.paid_amount, Decimal('120000'))
+
+    def test_admin_transactions_strictly_isolated_to_own_branch(self):
+        """Admin /finance/transactions/ orqali faqat o'z filialidagi to'lovlar va cheklarni ko'rishi kerak"""
+        b2 = Branch.objects.create(name="Boshqa Filial")
+        g_b2 = Group.objects.create(name="Boshqa Guruh", branch=b2, monthly_price=Decimal('250000'))
+        s_b2 = Student.objects.create(full_name="Begona Talaba", group=g_b2, branch=b2)
+
+        tx_own = FinanceTransaction.objects.create(
+            transaction_type='income',
+            category='student_fee',
+            amount=Decimal('200000'),
+            date=self.today,
+            branch=self.branch,
+            student=self.s1,
+            student_name=self.s1.full_name,
+            group=self.g1,
+            group_name=self.g1.name,
+            payment_method='cash',
+            status='completed',
+            marked_by=self.admin,
+        )
+        tx_other = FinanceTransaction.objects.create(
+            transaction_type='income',
+            category='student_fee',
+            amount=Decimal('250000'),
+            date=self.today,
+            branch=b2,
+            student=s_b2,
+            student_name=s_b2.full_name,
+            group=g_b2,
+            group_name=g_b2.name,
+            payment_method='click',
+            status='completed',
+        )
+
+        self.client.force_authenticate(user=self.admin)
+        tx_url = reverse('finance-transaction-list')
+
+        # 1. Oddiy so'rovda faqat o'z filiali tranzaksiyasi qaytishi kerak
+        res = self.client.get(tx_url, {'transaction_type': 'income', 'category': 'student_fee'})
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        rows = res.data.get('results', res.data)
+        returned_ids = {row['id'] for row in rows}
+        self.assertIn(tx_own.id, returned_ids)
+        self.assertNotIn(tx_other.id, returned_ids)
+
+        # 2. Hujumchi boshqa filial ID sini (?branch=b2.id) bersa ham b2 tranzaksiyasi chiqmasligi shart
+        res_tampered = self.client.get(tx_url, {'branch': b2.id})
+        self.assertEqual(res_tampered.status_code, status.HTTP_200_OK)
+        tampered_rows = res_tampered.data.get('results', res_tampered.data)
+        self.assertEqual(len(tampered_rows), 0)
+
+        # 3. Talaba ismi bo'yicha qidiruv ishlashi kerak
+        res_search = self.client.get(tx_url, {'search': self.s1.full_name})
+        self.assertEqual(res_search.status_code, status.HTTP_200_OK)
+        search_rows = res_search.data.get('results', res_search.data)
+        self.assertIn(tx_own.id, {row['id'] for row in search_rows})
+
 
 class CategoryFinanceAuditTests(TestCase):
     def setUp(self):

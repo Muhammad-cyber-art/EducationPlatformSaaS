@@ -1,11 +1,13 @@
 import { useNavigate } from "react-router-dom";
 import api from "../../tokenUpdater/updater";
 import toast from "react-hot-toast";
-import { Smartphone, Check, X as XIcon, User, Send, ShieldCheck, ArrowRightLeft, Trash2, MoreVertical, Snowflake, Sun } from "lucide-react";
+import { Smartphone, Check, X as XIcon, User, Send, ShieldCheck, ArrowRightLeft, Trash2, MoreVertical, Snowflake, Sun, StickyNote, Pencil } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import StudentTransferModal from "./GroupDetails/StudentTransferModal";
+import StudentNoteModal from "./GroupDetails/StudentNoteModal";
 import { useState, useRef, useEffect } from "react";
 import { db } from "../../db/db";
+import { formatPhoneForDisplayAndTel } from "../../utils/phoneUtils";
 
 // 3 nuqta dropdown menu komponenti
 function StudentActionMenu({ item: displayedItem, onColor, onTransfer, onDelete, onToggleFreeze, menuOpenId, setMenuOpenId }) {
@@ -30,9 +32,9 @@ function StudentActionMenu({ item: displayedItem, onColor, onTransfer, onDelete,
   if (item.is_current_member === false) return null;
 
   return (
-    <div className="flex items-center justify-center gap-2">
+    <div className="flex items-center justify-center gap-1.5 flex-nowrap">
       {/* 1. Kompyuter va Planshet uchun ochiq tugmalar */}
-      <div className="hidden md:flex items-center gap-2">
+      <div className="hidden md:flex items-center gap-1.5 flex-nowrap">
         <div className="relative" title="Rang tanlash">
           <input
             ref={desktopColorInputRef}
@@ -90,17 +92,19 @@ function StudentActionMenu({ item: displayedItem, onColor, onTransfer, onDelete,
 
       {/* 2. Mobil qurilmalar uchun 3 nuqta (Dropdown) */}
       <div className="relative md:hidden" ref={menuRef}>
-        <button
-          onClick={(e) => { e.stopPropagation(); setMenuOpenId(isOpen ? null : item.id); }}
-          className="w-9 h-9 rounded-xl bg-[var(--bg-void)] border border-[var(--border-glass)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--gold)] hover:border-[var(--gold)]/30 transition-all active:scale-90"
-          title="Amallar"
-        >
-          <MoreVertical size={15} />
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setMenuOpenId(isOpen ? null : item.id); }}
+            style={{ borderRadius: '4px' }}
+            className="w-8 h-8 !p-0 !rounded bg-[var(--bg-void)] border border-[var(--border-glass)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--gold)] hover:border-[var(--gold)]/30 transition-all active:scale-90 shrink-0"
+            title="Amallar"
+          >
+          <MoreVertical size={15} className="w-[15px] h-[15px] shrink-0" />
         </button>
 
         {isOpen && (
           <div
-            className="absolute right-0 top-full mt-1.5 w-56 bg-[var(--bg-void)] border border-[var(--border-glass)] rounded-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 origin-top-right"
+            className="absolute right-0 top-full mt-1.5 w-56 max-w-[calc(100vw-24px)] bg-[var(--bg-void)] border border-[var(--border-glass)] rounded-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 origin-top-right"
             style={{ zIndex: 99999 }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -190,6 +194,7 @@ export default function GroupsStudent({
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [studentToTransfer, setStudentToTransfer] = useState(null);
   const [menuOpenId, setMenuOpenId] = useState(null);
+  const [noteModalStudent, setNoteModalStudent] = useState(null);
 
   const handleOpenTransfer = (student) => {
     setStudentToTransfer(student);
@@ -284,6 +289,69 @@ export default function GroupsStudent({
     }
   };
 
+  const handleSaveNote = async (student, newNote) => {
+    const cleanedNote = newNote || "";
+    try {
+      const res = await api.post('/homework_attends/attendances/lesson-note/', {
+        student_id: student.id,
+        group_id: groupId,
+        date: selectedDate,
+        note: cleanedNote,
+      });
+
+      const savedNote = res?.data?.note ?? cleanedNote;
+      const patchStudentList = (list) =>
+        Array.isArray(list)
+          ? list.map((s) =>
+              Number(s.id) === Number(student.id)
+                ? { ...s, lesson_note: savedNote, lesson_note_date: selectedDate }
+                : s
+            )
+          : list;
+
+      queryClient.setQueriesData({ queryKey: ['attendance-roster'] }, (old, query) => {
+        // Boshqa sanalardagi roster keshini buzmaslik uchun faqat shu sanaga tegishli keshni yangilaymiz
+        const keyDate = query?.queryKey?.[2];
+        if (keyDate && String(keyDate) !== String(selectedDate)) return old;
+        if (!old) return old;
+        if (Array.isArray(old.students)) {
+          return { ...old, students: patchStudentList(old.students) };
+        }
+        if (Array.isArray(old)) return patchStudentList(old);
+        return old;
+      });
+
+      try {
+        const cacheKey = `attendance-roster_${groupId}_${selectedDate}`;
+        const cached = await db.query_cache.get(cacheKey);
+        if (cached?.data) {
+          const updatedData = Array.isArray(cached.data)
+            ? patchStudentList(cached.data)
+            : Array.isArray(cached.data?.students)
+            ? { ...cached.data, students: patchStudentList(cached.data.students) }
+            : cached.data;
+          await db.query_cache.put({
+            ...cached,
+            data: updatedData,
+            updated_at: new Date().toISOString(),
+          });
+        }
+      } catch (_) {}
+
+      queryClient.invalidateQueries({ queryKey: ['attendance-roster', groupId, selectedDate] });
+      queryClient.invalidateQueries({ queryKey: ['student-monthly-attendance'] });
+
+      toast.success(
+        savedNote ? `${selectedDate} uchun izoh saqlandi` : `${selectedDate} izohi tozalandi`,
+        { id: 'student-note-success' }
+      );
+      return true;
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || "Izohni saqlashda xatolik yuz berdi");
+      return false;
+    }
+  };
+
   const handleToggle = async (attendanceId, currentStatus, studentId, studentName) => {
     if (!groupId) return;
     if (!canEdit || !isLessonDay || isCanceledDay) {
@@ -353,8 +421,10 @@ export default function GroupsStudent({
         }
 
         const attId = studentAttendance?.id;
+        const phoneInfo = formatPhoneForDisplayAndTel(item.phone);
+        const trimmedNote = (item.lesson_note || "").trim();
 
-        const renderStatusBadge = () => {
+        const renderStatusBadge = (compact = false) => {
           if (!item.status || item.status === 'regular') return null;
 
           const configs = {
@@ -366,7 +436,9 @@ export default function GroupsStudent({
           const config = configs[item.status] || { label: item.status, color: "text-[var(--gold)]", bg: "bg-[var(--gold)]/10", border: "border-[var(--gold)]/20" };
 
           return (
-            <div className={`inline-flex items-center px-3 py-1.5 rounded-xl border text-[9px] font-black capitalize tracking-tight shadow-sm ${config.bg} ${config.color} ${config.border}`}>
+            <div className={`inline-flex items-center border font-black capitalize tracking-tight shadow-sm ${
+              compact ? "px-1.5 py-0.5 rounded text-[9px]" : "px-3 py-1.5 rounded-xl text-[9px]"
+            } ${config.bg} ${config.color} ${config.border}`}>
               {config.label}
             </div>
           );
@@ -376,8 +448,8 @@ export default function GroupsStudent({
           if (item.is_frozen) {
             return (
               <div
-                className={`inline-flex items-center gap-1.5 rounded-lg font-black uppercase border shrink-0 transition-all bg-sky-500/15 text-sky-300 border-sky-400/40 shadow-[0_0_10px_rgba(56,189,248,0.2)] ${
-                  compact ? "px-2 py-0.5 text-[8px] tracking-wide" : "px-3 py-1 text-[8px] tracking-widest"
+                className={`inline-flex items-center gap-1.5 font-black uppercase border shrink-0 transition-all bg-sky-500/15 text-sky-300 border-sky-400/40 shadow-[0_0_10px_rgba(56,189,248,0.2)] ${
+                  compact ? "rounded px-2 py-0.5 text-[8px] tracking-wide" : "rounded-lg px-3 py-1 text-[8px] tracking-widest"
                 }`}
                 title="O'quvchi muzlatilgan — to'lov kvitansiyalari yaratilmaydi"
               >
@@ -392,8 +464,8 @@ export default function GroupsStudent({
           const isPaid = Boolean(item.current_payment_status);
           return (
             <div
-              className={`inline-flex items-center gap-1.5 rounded-lg font-black capitalize border shrink-0 transition-all ${
-                compact ? "px-2 py-0.5 text-[8px] tracking-wide" : "px-3 py-1 text-[8px] tracking-widest"
+              className={`inline-flex items-center gap-1.5 font-black capitalize border shrink-0 transition-all ${
+                compact ? "rounded px-2 py-0.5 text-[8px] tracking-wide" : "rounded-lg px-3 py-1 text-[8px] tracking-widest"
               } ${
                 isPaid
                   ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/25"
@@ -427,7 +499,7 @@ export default function GroupsStudent({
                 '--card-color': item.color
               } : {})}
             >
-              <td className="px-4 py-3 text-center relative group/mark">
+              <td className="px-3 py-3 text-center relative group/mark">
                 <div
                   onClick={(e) => { e.stopPropagation(); onToggleMark(item.id); }}
                   className="flex items-center justify-center cursor-pointer w-full h-full min-h-[2rem] relative"
@@ -443,7 +515,7 @@ export default function GroupsStudent({
                   </div>
                 </div>
               </td>
-              <td className="px-4 py-3">
+              <td className="px-4 py-3 whitespace-nowrap">
                 <div
                   onClick={() => navigate(`students/${item.id}${currentBranchId && currentBranchId !== 'null' && currentBranchId !== 'undefined' ? `?branch=${currentBranchId}` : ''}`)}
                   className="flex items-center gap-3 cursor-pointer group/user"
@@ -473,29 +545,41 @@ export default function GroupsStudent({
                   </div>
                 </div>
               </td>
-              <td className="px-4 py-3 text-center">
+              <td className="px-4 py-3 text-center whitespace-nowrap">
                 {renderPaymentBadge(false)}
               </td>
-              <td className="px-4 py-3 text-center">
+              <td className="px-4 py-3 text-center whitespace-nowrap">
                 {renderStatusBadge()}
               </td>
-              <td className="px-4 py-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-1 text-[var(--text-primary)] text-[10px] font-bold font-mono">
-                    <Smartphone size={10} className="text-[var(--gold)]" />
-                    {item.phone?.slice(-9) || "---"}
-                  </div>
-                  <div className="flex gap-2">
+              <td className="px-4 py-3 whitespace-nowrap">
+                <div className="flex items-center gap-2.5">
+                  {phoneInfo.href ? (
+                    <a
+                      href={phoneInfo.href}
+                      onClick={(e) => e.stopPropagation()}
+                      title={`Qo'ng'iroq qilish: ${phoneInfo.display}`}
+                      className="inline-flex items-center gap-1.5 px-2 py-1 -mx-1 rounded-lg text-[13px] font-bold font-mono tracking-wide text-[var(--text-primary)] hover:text-[var(--gold)] hover:bg-[var(--gold-dim)] active:scale-95 transition-all whitespace-nowrap"
+                    >
+                      <Smartphone size={13} className="text-[var(--gold)] shrink-0" />
+                      <span>{phoneInfo.display}</span>
+                    </a>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 text-[13px] font-bold font-mono text-[var(--text-muted)] opacity-60 whitespace-nowrap">
+                      <Smartphone size={13} className="text-[var(--text-muted)] shrink-0" />
+                      <span>{phoneInfo.display}</span>
+                    </span>
+                  )}
+                  <div className="flex gap-1.5 shrink-0">
                     <div className={`${item.telegram_id ? "opacity-100" : "opacity-20"}`} title="Bot">
-                      <Send size={10} className="text-indigo-400" />
+                      <Send size={11} className="text-indigo-400" />
                     </div>
                     <div className={`${item.parent_telegram_id ? "opacity-100" : "opacity-20"}`} title="Ota-ona">
-                      <ShieldCheck size={10} className="text-[var(--gold)]" />
+                      <ShieldCheck size={11} className="text-[var(--gold)]" />
                     </div>
                   </div>
                 </div>
               </td>
-              <td className="px-4 py-3 text-center">
+              <td className="px-4 py-3 text-center whitespace-nowrap">
                 {item.is_frozen ? (
                   <div className="flex items-center justify-center gap-1.5">
                     <div className="h-8 px-3 rounded-xl bg-sky-500/20 text-sky-200 border border-sky-400/40 flex items-center justify-center gap-1.5 text-[9px] font-black uppercase tracking-widest shadow-[0_0_10px_rgba(56,189,248,0.25)] select-none" title="O'quvchi muzlatilgan — davomat olinmaydi">
@@ -516,7 +600,7 @@ export default function GroupsStudent({
                     disabled={!canEdit || !isLessonDay || isCanceledDay}
                     title={!isLessonDay || isCanceledDay ? 'Bu sanada dars yo‘q — davomat olinmaydi' : !canEdit ? 'Bu sanani tahrirlash mumkin emas' : undefined}
                     onClick={(e) => { e.stopPropagation(); handleToggle(attId, isPresent, item.id, item.full_name); }}
-                    className={`h-9 px-6 rounded-xl text-[9px] font-black capitalize tracking-[0.2em] flex items-center gap-2 transition-all shadow-md active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none ${isPresent === true
+                    className={`h-9 px-6 rounded-xl text-[9px] font-black capitalize tracking-[0.2em] inline-flex items-center justify-center gap-2 transition-all shadow-md active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none ${isPresent === true
                       ? 'bg-emerald-500 text-white shadow-emerald-500/20'
                       : isPresent === false
                         ? 'bg-red-500 text-white shadow-red-500/20'
@@ -538,8 +622,34 @@ export default function GroupsStudent({
                   </div>
                 )}
               </td>
-              {/* 3 nuqta: amallar */}
-              <td className="px-4 py-3 text-center">
+              <td className="px-4 py-3 whitespace-nowrap">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setNoteModalStudent(item);
+                  }}
+                  title={trimmedNote || "Izoh yozish"}
+                  className={`group/note inline-flex items-center gap-1.5 max-w-[190px] px-2.5 py-1.5 rounded-xl border text-left transition-all ${
+                    trimmedNote
+                      ? "bg-[var(--gold-dim)] border-[var(--gold)]/30 text-[var(--text-primary)] hover:border-[var(--gold)]"
+                      : "bg-[var(--bg-void)]/60 border-dashed border-[var(--border-glass)] text-[var(--text-muted)] hover:border-[var(--gold)]/50 hover:text-[var(--gold)]"
+                  }`}
+                >
+                  <StickyNote
+                    size={13}
+                    className={trimmedNote ? "text-[var(--gold)] shrink-0" : "text-[var(--text-muted)] group-hover/note:text-[var(--gold)] shrink-0"}
+                  />
+                  <span className="truncate text-[11px] font-semibold">
+                    {trimmedNote || "+ Izoh"}
+                  </span>
+                  {trimmedNote && (
+                    <Pencil size={11} className="text-[var(--gold)] opacity-60 group-hover/note:opacity-100 shrink-0" />
+                  )}
+                </button>
+              </td>
+              {/* 3 nuqta: amallar (sticky o'ng ustun) */}
+              <td className="sticky right-0 z-10 bg-[var(--bg-panel)] border-l border-[var(--border-glass)] shadow-[-8px_0_16px_-6px_var(--shadow-color)] px-3 py-3 text-center whitespace-nowrap">
                 <StudentActionMenu
                   item={item}
                   onColor={handleColorChange}
@@ -556,25 +666,28 @@ export default function GroupsStudent({
 
         return (
           <div key={item.id || index}
-               className={`lux-card !p-2.5 mb-2 group transition-all shadow-md relative overflow-visible use-dynamic-border-left ${
+               className={`lux-card !rounded-[5px] !px-2.5 !py-2 group transition-all shadow-sm relative overflow-visible use-dynamic-border-left ${
                  item.is_frozen
-                   ? 'bg-sky-500/10 hover:bg-sky-500/15 !border-sky-400/40 shadow-[0_0_18px_rgba(56,189,248,0.18)]'
+                   ? 'bg-sky-500/10 hover:bg-sky-500/15 !border-sky-400/40 shadow-[0_0_14px_rgba(56,189,248,0.16)]'
                    : markedStudents[item.id] ? 'border-[var(--gold)] bg-[var(--gold)]/5' : 'border-[var(--border-glass)]/30 hover:border-[var(--gold)]/40'
                }`}
                style={{
+                 borderRadius: '5px',
+                 '--btn-radius': '4px',
                  zIndex: menuOpenId === item.id ? 9999 : 1,
-                 borderLeft: item.is_frozen ? '6px solid #38bdf8' : (item.color && item.color !== '#ffffff' ? `6px solid ${item.color}` : undefined),
+                 borderLeft: item.is_frozen ? '4px solid #38bdf8' : (item.color && item.color !== '#ffffff' ? `4px solid ${item.color}` : undefined),
                  '--card-color': item.is_frozen ? '#38bdf8' : (item.color && item.color !== '#ffffff' ? item.color : undefined)
                }}
           >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
-                <div 
+            {/* 1-qator: Belgilash + Ism + Bot/Ota-ona + Davomat + 3 nuqta */}
+            <div className="flex items-center justify-between gap-1.5 min-w-0">
+              <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                <div
                   onClick={(e) => { e.stopPropagation(); onToggleMark(item.id); }}
-                  className="cursor-pointer p-2 -ml-2 flex items-center justify-center"
+                  className="cursor-pointer p-1 -ml-1 flex items-center justify-center shrink-0"
                 >
                   <div className={`w-4 h-4 rounded flex items-center justify-center transition-all ${markedStudents[item.id] ? 'bg-[var(--gold)] border-transparent text-white shadow-[0_0_8px_rgba(184,134,11,0.5)]' : 'border-[var(--text-muted)]/40 border bg-[var(--bg-void)] text-transparent hover:border-[var(--gold)]/50'}`}>
-                    {markedStudents[item.id] && <Check size={12} strokeWidth={3} />}
+                    {markedStudents[item.id] && <Check size={11} strokeWidth={3} />}
                   </div>
                 </div>
 
@@ -582,82 +695,69 @@ export default function GroupsStudent({
                   onClick={() => navigate(`students/${item.id}${currentBranchId && currentBranchId !== 'null' && currentBranchId !== 'undefined' ? `?branch=${currentBranchId}` : ''}`)}
                   className="flex-1 min-w-0 cursor-pointer"
                 >
-                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <h4 className={`text-[13px] font-black capitalize tracking-tight leading-tight ${
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <h4 className={`text-[13px] font-black capitalize tracking-tight leading-snug truncate ${
                       item.is_frozen ? 'text-sky-200' : 'text-[var(--text-primary)]'
                     }`}>
                       {item.full_name}
-                      {item.can_mark === false && <span className="block text-[10px] font-normal text-[var(--text-muted)]">{item.attendance_unavailable_reason || 'Bu sana uchun davomat olinmaydi'}</span>}
                     </h4>
-                    {item.is_frozen && (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-400/40 shadow-[0_0_8px_rgba(56,189,248,0.25)]">
-                        <Snowflake size={9} /> Muzlatilgan
-                      </span>
-                    )}
-                    {renderPaymentBadge(true)}
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Send size={9} className={item.telegram_id ? "text-indigo-400 opacity-100" : "text-[var(--text-muted)] opacity-20"} />
+                      <ShieldCheck size={9} className={item.parent_telegram_id ? "text-[var(--gold)] opacity-100" : "text-[var(--text-muted)] opacity-20"} />
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[9px] text-[var(--text-muted)] font-black capitalize tracking-wider font-mono opacity-60">
-                      {item.phone?.slice(-9) || "---"}
+                  {item.can_mark === false && (
+                    <span className="block text-[9px] font-normal text-[var(--text-muted)] truncate leading-tight">
+                      {item.attendance_unavailable_reason || 'Bu sana uchun davomat olinmaydi'}
                     </span>
-                    {renderStatusBadge()}
-                  </div>
+                  )}
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
-                <div className="flex gap-2">
-                  <div className={`transition-opacity ${item.telegram_id ? "opacity-100" : "opacity-20"}`}>
-                    <Send size={10} className="text-indigo-400" />
-                  </div>
-                  <div className={`transition-opacity ${item.parent_telegram_id ? "opacity-100" : "opacity-20"}`}>
-                    <ShieldCheck size={10} className="text-[var(--gold)]" />
-                  </div>
-                </div>
-
+              <div className="flex items-center gap-1 shrink-0">
                 {item.is_frozen ? (
-                  <div className="flex items-center gap-1.5">
-                    <div className="h-8 px-2.5 rounded-xl bg-sky-500/20 text-sky-200 border border-sky-400/40 flex items-center justify-center gap-1 text-[9px] font-black uppercase tracking-wider shadow-[0_0_10px_rgba(56,189,248,0.2)] select-none" title="O'quvchi muzlatilgan — davomat olinmaydi">
+                  <div className="flex items-center gap-1">
+                    <div className="h-8 px-2 rounded bg-sky-500/20 text-sky-200 border border-sky-400/40 flex items-center justify-center gap-1 text-[9px] font-black uppercase tracking-wider select-none" title="O'quvchi muzlatilgan">
                       <Snowflake size={11} className="text-sky-300 shrink-0" />
-                      <span>Muzlatilgan</span>
                     </div>
                     <button
+                      type="button"
                       onClick={(e) => { e.stopPropagation(); handleToggleFreeze(item); }}
-                      className="h-8 px-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 flex items-center gap-1 text-[9px] font-black tracking-wider transition-all hover:scale-105 active:scale-95 shadow-sm"
+                      className="h-8 !px-2 !py-0 !rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 flex items-center gap-1 text-[10px] font-black transition-all active:scale-95"
                       title="Muzdan chiqarish (Eritish)"
                     >
-                      <Sun size={11} className="text-amber-400" />
+                      <Sun size={11} className="text-amber-400 shrink-0" />
                       <span>Eritish</span>
                     </button>
                   </div>
                 ) : item.can_mark !== false && typeof isLessonDay === 'boolean' ? (
                   <button
+                    type="button"
                     disabled={!canEdit || !isLessonDay || isCanceledDay}
                     title={!isLessonDay || isCanceledDay ? 'Bu sanada dars yo‘q — davomat olinmaydi' : !canEdit ? 'Bu sanani tahrirlash mumkin emas' : undefined}
                     onClick={(e) => { e.stopPropagation(); handleToggle(attId, isPresent, item.id, item.full_name); }}
-                    className={`h-9 px-5 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md active:scale-95 text-[9px] font-black capitalize tracking-widest disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none ${isPresent === true
+                    className={`h-8 !px-2.5 !py-0 !rounded flex items-center justify-center gap-1 transition-all shadow-sm active:scale-95 text-[11px] font-black tracking-wide disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none shrink-0 ${isPresent === true
                       ? 'bg-emerald-500 text-white shadow-emerald-500/20'
                       : isPresent === false
                         ? 'bg-red-500 text-white shadow-red-500/20'
                         : 'bg-[var(--bg-void)]/50 text-[var(--text-muted)] border border-[var(--border-glass)]'
                       }`}
                   >
-                    {isPresent === true ? <Check size={14} /> : isPresent === false ? <XIcon size={14} /> : <span className="text-[12px] font-bold">?</span>}
+                    {isPresent === true ? <Check size={13} className="shrink-0" /> : isPresent === false ? <XIcon size={13} className="shrink-0" /> : <span className="text-[11px] font-bold">?</span>}
                     <span>{isPresent === true ? 'Keldi' : isPresent === false ? "Yo'q" : '?'}</span>
                   </button>
                 ) : (
-                  <div className="flex items-center gap-2" title={!isLessonDay ? "Bu kun guruh jadvalida dars kuni emas" : isCanceledDay ? "Dars bekor qilingan" : undefined}>
+                  <div className="flex items-center px-1.5" title={!isLessonDay ? "Bu kun guruh jadvalida dars kuni emas" : isCanceledDay ? "Dars bekor qilingan" : undefined}>
                     {isPresent === true ? (
-                      <Check size={16} className="text-emerald-500" />
+                      <Check size={15} className="text-emerald-500" />
                     ) : isPresent === false ? (
-                      <XIcon size={16} className="text-red-500" />
+                      <XIcon size={15} className="text-red-500" />
                     ) : (
-                      <span className="text-[12px] font-bold text-[var(--text-muted)] opacity-30 select-none" title="Dars yo'q">-</span>
+                      <span className="text-[11px] font-bold text-[var(--text-muted)] opacity-30 select-none" title="Dars yo'q">-</span>
                     )}
                   </div>
                 )}
 
-                {/* 3 nuqta */}
                 <StudentActionMenu
                   item={item}
                   onColor={handleColorChange}
@@ -668,6 +768,52 @@ export default function GroupsStudent({
                   setMenuOpenId={setMenuOpenId}
                 />
               </div>
+            </div>
+
+            {/* 2-qator: Telefon + To'lov + Imtiyoz + Izoh (barchasi bitta ixcham qatorda) */}
+            <div className="mt-1.5 pl-5 flex items-center gap-1.5 flex-wrap">
+              {phoneInfo.href ? (
+                <a
+                  href={phoneInfo.href}
+                  onClick={(e) => e.stopPropagation()}
+                  title={`Qo'ng'iroq qilish: ${phoneInfo.display}`}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--bg-void)] border border-[var(--border-glass)] text-[11px] font-bold font-mono tracking-tight text-[var(--text-primary)] hover:border-[var(--gold)]/50 hover:text-[var(--gold)] active:scale-95 transition-all shrink-0"
+                >
+                  <Smartphone size={11} className="text-[var(--gold)] shrink-0" />
+                  <span>{phoneInfo.display}</span>
+                </a>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] text-[var(--text-muted)] font-bold font-mono opacity-60 shrink-0">
+                  <Smartphone size={11} className="shrink-0" />
+                  <span>{phoneInfo.display}</span>
+                </span>
+              )}
+
+              {renderPaymentBadge(true)}
+              {renderStatusBadge(true)}
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setNoteModalStudent(item);
+                }}
+                title={trimmedNote || "Izoh yozish"}
+                className={`inline-flex items-center gap-1 !px-2 !py-0.5 !rounded border text-left transition-all min-w-0 ${
+                  trimmedNote
+                    ? "max-w-full bg-[var(--gold-dim)] border-[var(--gold)]/35 text-[var(--text-primary)]"
+                    : "ml-auto bg-[var(--bg-void)]/60 border-dashed border-[var(--border-glass)] text-[var(--text-muted)] hover:border-[var(--gold)]/50 hover:text-[var(--gold)] shrink-0"
+                }`}
+              >
+                <StickyNote
+                  size={11}
+                  className={trimmedNote ? "text-[var(--gold)] shrink-0" : "text-[var(--text-muted)] shrink-0"}
+                />
+                <span className="text-[10px] font-semibold truncate">
+                  {trimmedNote || "Izoh"}
+                </span>
+                {trimmedNote && <Pencil size={10} className="text-[var(--gold)] opacity-75 shrink-0" />}
+              </button>
             </div>
           </div>
         );
@@ -681,6 +827,16 @@ export default function GroupsStudent({
           currentGroupId={groupId}
           currentBranchId={currentBranchId}
           onTransferSuccess={handleTransferSuccess}
+        />
+      )}
+
+      {noteModalStudent && (
+        <StudentNoteModal
+          key={`${noteModalStudent.id}-${selectedDate}`}
+          student={noteModalStudent}
+          lessonDate={selectedDate}
+          onClose={() => setNoteModalStudent(null)}
+          onSave={handleSaveNote}
         />
       )}
     </>

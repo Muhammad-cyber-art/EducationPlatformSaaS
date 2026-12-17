@@ -1,35 +1,38 @@
-import React from"react";
-import { Clock, UserPlus } from"lucide-react";
+import React from "react";
+import { Clock, UserPlus } from "lucide-react";
 
 const GlobalStudentsHeader = ({ navigate, user_info, branchId, isExtraBranch, canCreateStudent }) => {
- return (
- <div style={{ marginBottom:'40px', display:'flex', justifyContent:'space-between', alignItems:'center' }} className="flex-col md:flex-row gap-6">
- <div>
- <h1 className="gold-text text-2xl md:text-3xl font-black capitalize tracking-tighter">O'quvchilar Boshqarmasi</h1>
- <p style={{ color:'var(--text-secondary)', marginTop:'8px', fontSize:'14px' }} className="font-bold capitalize tracking-widest opacity-60">
- Filialdagi o'quvchilarni ko'rish va boshqarish.
- </p>
- </div>
- <div style={{ display:'flex', gap:'12px' }} className="w-full md:w-auto">
- <button
- className="lux-btn flex-1 md:flex-none"
- onClick={() => navigate(user_info?.role ==="super_admin" ? `/super_admin/branch/${branchId}/waiting-hall` :"/admin/waiting-hall")}
- style={{ padding:'12px 24px', background:'var(--bg-panel)', border:'1px solid var(--border-glass)', color:'var(--text-primary)', display:'flex', alignItems:'center', gap:'8px', justifyContent:'center' }}
- >
- <Clock size={16} /> <span className="text-[10px] font-black capitalize tracking-widest">Kutishlar Zali</span>
- </button>
- {!isExtraBranch && canCreateStudent && (
- <button
- className="lux-btn lux-btn-primary flex-1 md:flex-none"
- onClick={() => navigate("add_to_global")}
- style={{ padding:'12px 32px', display:'flex', alignItems:'center', gap:'8px', justifyContent:'center' }}
- >
- <UserPlus size={16} /> <span className="text-[10px] font-black capitalize tracking-widest">Yangi O'quvchi</span>
- </button>
- )}
- </div>
- </div>
- );
+  return (
+    <div className="mb-4 sm:mb-6 flex items-center justify-end w-full">
+      <div className="grid grid-cols-2 sm:flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
+        <button
+          type="button"
+          className="lux-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-glass)] text-[var(--text-primary)] hover:border-[var(--gold)]/40 transition-all"
+          onClick={() =>
+            navigate(
+              user_info?.role === "super_admin"
+                ? `/super_admin/branch/${branchId}/waiting-hall`
+                : "/admin/waiting-hall"
+            )
+          }
+        >
+          <Clock size={16} className="shrink-0" />
+          <span className="text-[11px] font-black tracking-wide">Kutishlar Zali</span>
+        </button>
+
+        {!isExtraBranch && canCreateStudent && (
+          <button
+            type="button"
+            className="lux-btn lux-btn-primary flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-3 rounded-xl transition-all"
+            onClick={() => navigate("add_to_global")}
+          >
+            <UserPlus size={16} className="shrink-0" />
+            <span className="text-[11px] font-black tracking-wide">Yangi O&apos;quvchi</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
 };
 
 export default GlobalStudentsHeader;

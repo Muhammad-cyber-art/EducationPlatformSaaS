@@ -14,15 +14,21 @@ import {
   Filter,
   Loader2,
   AlertCircle,
-  PlusCircle,
+  Calendar,
+  AlertTriangle,
+  Percent,
 } from "lucide-react";
-import { getPaymentStatus } from "./paymentStatus";
+import {
+  getPaymentStatus,
+  formatUzMonth,
+  formatUzMonthShort,
+  formatUzs,
+} from "./paymentStatus";
 
 const INITIAL_LIMIT = 5;
 
 const StudentHistorySection = ({
   payments = [],
-  extraTransactions = [],
   transfers = [],
   canConfirmPayment,
   userRole,
@@ -30,14 +36,11 @@ const StudentHistorySection = ({
   handleDeleteHistory,
   studentStatus,
   isLoading = false,
-  generatePaymentMutation,
-  studentData,
 }) => {
   const [selectedGroup, setSelectedGroup] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("all"); // 'all' | 'debt' | 'partial' | 'paid'
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // Unikal guruhlar ro'yxati
   const availableGroups = useMemo(() => {
     const names = new Set();
     payments.forEach((p) => {
@@ -46,41 +49,48 @@ const StudentHistorySection = ({
     return Array.from(names);
   }, [payments]);
 
-  // Status hisoblagichlari
   const counts = useMemo(() => {
     let debt = 0;
     let partial = 0;
     let paid = 0;
+    let totalDebtAmount = 0;
+    let totalPaidAmount = 0;
+
     payments.forEach((p) => {
-      if (p.is_paid) paid++;
-      else if (p.is_partial) partial++;
-      else debt++;
+      const st = getPaymentStatus(p);
+      if (p.is_paid) {
+        paid++;
+        totalPaidAmount += Number(p.paid_amount ?? p.amount ?? 0);
+      } else if (p.is_partial) {
+        partial++;
+        totalPaidAmount += Number(st.paidAmount || 0);
+        totalDebtAmount += Number(st.remainingAmount || 0);
+      } else {
+        debt++;
+        totalDebtAmount += Number(p.remaining_amount ?? p.amount ?? 0);
+      }
     });
-    return { debt, partial, paid, total: payments.length };
+
+    return {
+      debt,
+      partial,
+      paid,
+      total: payments.length,
+      totalDebtAmount,
+      totalPaidAmount,
+    };
   }, [payments]);
 
-  // Filtrlangan to'lovlar
   const filteredPayments = useMemo(() => {
     return payments.filter((p) => {
-      // Guruh filtri
-      if (selectedGroup && p.group_name !== selectedGroup) {
-        return false;
-      }
-      // Status filtri
-      if (selectedStatus === "debt") {
-        return !p.is_paid && !p.is_partial;
-      }
-      if (selectedStatus === "partial") {
-        return !!p.is_partial && !p.is_paid;
-      }
-      if (selectedStatus === "paid") {
-        return !!p.is_paid;
-      }
+      if (selectedGroup && p.group_name !== selectedGroup) return false;
+      if (selectedStatus === "debt") return !p.is_paid && !p.is_partial;
+      if (selectedStatus === "partial") return !!p.is_partial && !p.is_paid;
+      if (selectedStatus === "paid") return !!p.is_paid;
       return true;
     });
   }, [payments, selectedGroup, selectedStatus]);
 
-  // Sahifada ko'rinadigan to'lovlar
   const visiblePayments = useMemo(() => {
     if (isExpanded) return filteredPayments;
     return filteredPayments.slice(0, INITIAL_LIMIT);
@@ -92,77 +102,103 @@ const StudentHistorySection = ({
     <div className="space-y-4 sm:space-y-6">
       {/* TO'LOVLAR TARIXI KARTASI */}
       <div className="lux-card !p-0 overflow-hidden border border-[var(--border-glass)] shadow-xl">
-        {/* 1. HEADER: Sarlavha va Umumiy Statistika */}
-        <div className="p-4 sm:p-5 border-b border-[var(--border-glass)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--bg-void)]/40">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[var(--gold)]/10 border border-[var(--gold)]/20 flex items-center justify-center text-[var(--gold)] shrink-0 shadow-sm">
-              <History size={18} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm sm:text-base font-black text-[var(--text-primary)] tracking-tight">
-                  To'lovlar Tarixi
-                </h3>
-                <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-[var(--gold)]/10 text-[var(--gold)] border border-[var(--gold)]/20">
-                  {payments.length} ta oy
-                </span>
+        {/* 1. HEADER */}
+        <div className="p-4 sm:p-5 border-b border-[var(--border-glass)] bg-[var(--bg-void)]/50 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[var(--gold)]/10 border border-[var(--gold)]/25 flex items-center justify-center text-[var(--gold)] shrink-0">
+                <History size={19} />
               </div>
-              <p className="text-[9px] font-bold text-[var(--text-muted)] uppercase tracking-widest mt-0.5">
-                Barcha guruhlar bo'yicha to'lov qaydlari
-              </p>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-base sm:text-lg font-black text-[var(--text-primary)] tracking-tight">
+                    To&apos;lovlar tarixi
+                  </h3>
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[var(--gold)]/10 text-[var(--gold)] border border-[var(--gold)]/25">
+                    {payments.length} oy
+                  </span>
+                </div>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                  Oylik shartnomalar va qarzdorlik qaydlari
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              {counts.debt > 0 && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-500 text-xs font-bold">
+                  <AlertCircle size={13} />
+                  {counts.debt} ta qarzdorlik
+                </span>
+              )}
+              {counts.partial > 0 && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-500 text-xs font-bold">
+                  <Clock size={13} />
+                  {counts.partial} ta qisman
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Tezkor qarzdorlik ogohlantirishi */}
-          <div className="flex items-center gap-2 flex-wrap">
-            {counts.debt > 0 && (
-              <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-400 text-[9px] font-black uppercase tracking-wider">
-                <AlertCircle size={12} /> {counts.debt} ta qarzdorlik
-              </span>
-            )}
-            {counts.partial > 0 && (
-              <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400 text-[9px] font-black uppercase tracking-wider">
-                <Clock size={12} /> {counts.partial} ta bo'lib to'langan
-              </span>
-            )}
-          </div>
+          {payments.length > 0 && (
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <div className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-glass)]">
+                <p className="text-[11px] font-semibold text-[var(--text-muted)]">Jami to&apos;langan</p>
+                <p className="text-sm sm:text-base font-black text-emerald-500 tabular-nums mt-0.5">
+                  {formatUzs(counts.totalPaidAmount)}
+                </p>
+              </div>
+              <div className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-glass)]">
+                <p className="text-[11px] font-semibold text-[var(--text-muted)]">Qolgan qarzdorlik</p>
+                <p
+                  className={`text-sm sm:text-base font-black tabular-nums mt-0.5 ${
+                    counts.totalDebtAmount > 0 ? "text-rose-500" : "text-emerald-500"
+                  }`}
+                >
+                  {formatUzs(counts.totalDebtAmount)}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* 2. FILTRLAR PANELI (Guruhlar va Status taglari) */}
+        {/* 2. FILTRLAR PANELI */}
         {payments.length > 0 && (
-          <div className="p-3 sm:p-4 bg-[var(--bg-void)]/20 border-b border-[var(--border-glass)] space-y-2.5">
-            {/* Guruhlar filtri (Agar 2 yoki undan ortiq guruh bo'lsa) */}
+          <div className="px-4 py-3 bg-[var(--bg-void)]/25 border-b border-[var(--border-glass)] space-y-2.5">
             {availableGroups.length > 1 && (
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[8px] font-black text-[var(--text-muted)] uppercase tracking-widest mr-1 flex items-center gap-1 shrink-0">
-                  <GraduationCap size={11} className="text-[var(--gold)]" /> Guruh:
+                <span className="text-[11px] font-bold text-[var(--text-muted)] mr-1 inline-flex items-center gap-1 shrink-0">
+                  <GraduationCap size={13} className="text-[var(--gold)]" /> Guruh:
                 </span>
                 <button
+                  type="button"
                   onClick={() => {
                     setSelectedGroup("");
                     setIsExpanded(false);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all active:scale-95 border ${
+                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all active:scale-95 border ${
                     !selectedGroup
-                      ? "bg-[var(--gold)] text-white text-white-force border-[var(--gold)] shadow-sm"
+                      ? "bg-[var(--gold)] text-white border-[var(--gold)] shadow-sm"
                       : "bg-[var(--bg-panel)] text-[var(--text-secondary)] border-[var(--border-glass)] hover:text-[var(--text-primary)]"
                   }`}
                 >
-                  Barcha guruhlar ({payments.length})
+                  Barchasi ({payments.length})
                 </button>
                 {availableGroups.map((groupName) => {
                   const isSelected = selectedGroup === groupName;
                   const groupCount = payments.filter((p) => p.group_name === groupName).length;
                   return (
                     <button
+                      type="button"
                       key={groupName}
                       onClick={() => {
                         setSelectedGroup(groupName);
                         setIsExpanded(false);
                       }}
-                      className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all active:scale-95 border ${
+                      title={groupName}
+                      className={`max-w-[180px] truncate px-3 py-1 rounded-xl text-xs font-bold transition-all active:scale-95 border ${
                         isSelected
-                          ? "bg-[var(--gold)] text-white text-white-force border-[var(--gold)] shadow-sm"
+                          ? "bg-[var(--gold)] text-white border-[var(--gold)] shadow-sm"
                           : "bg-[var(--bg-panel)] text-[var(--text-secondary)] border-[var(--border-glass)] hover:text-[var(--text-primary)]"
                       }`}
                     >
@@ -173,19 +209,19 @@ const StudentHistorySection = ({
               </div>
             )}
 
-            {/* Status filtri (Barchasi / Qarzdorlik / Qisman / To'langan) */}
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[8px] font-black text-[var(--text-muted)] uppercase tracking-widest mr-1 flex items-center gap-1 shrink-0">
-                <Filter size={11} className="text-[var(--gold)]" /> Holat:
+              <span className="text-[11px] font-bold text-[var(--text-muted)] mr-1 inline-flex items-center gap-1 shrink-0">
+                <Filter size={12} className="text-[var(--gold)]" /> Holat:
               </span>
               <button
+                type="button"
                 onClick={() => {
                   setSelectedStatus("all");
                   setIsExpanded(false);
                 }}
-                className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all active:scale-95 border ${
+                className={`px-3 py-1 rounded-xl text-xs font-bold transition-all active:scale-95 border ${
                   selectedStatus === "all"
-                    ? "bg-[var(--gold)] text-white text-white-force border-[var(--gold)] shadow-sm"
+                    ? "bg-[var(--gold)] text-white border-[var(--gold)] shadow-sm"
                     : "bg-[var(--bg-panel)] text-[var(--text-secondary)] border-[var(--border-glass)] hover:text-[var(--text-primary)]"
                 }`}
               >
@@ -193,193 +229,221 @@ const StudentHistorySection = ({
               </button>
               {counts.debt > 0 && (
                 <button
+                  type="button"
                   onClick={() => {
                     setSelectedStatus("debt");
                     setIsExpanded(false);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all active:scale-95 border flex items-center gap-1 ${
+                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all active:scale-95 border inline-flex items-center gap-1.5 ${
                     selectedStatus === "debt"
-                      ? "bg-rose-500 text-white text-white-force border-rose-500 shadow-sm"
-                      : "bg-[var(--bg-panel)] text-rose-600 dark:text-rose-400 border-[var(--border-glass)] hover:border-rose-500/30"
+                      ? "bg-rose-500 text-white border-rose-500 shadow-sm"
+                      : "bg-[var(--bg-panel)] text-rose-500 border-[var(--border-glass)] hover:border-rose-500/40"
                   }`}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-current" />
                   Qarzdorlik ({counts.debt})
                 </button>
               )}
               {counts.partial > 0 && (
                 <button
+                  type="button"
                   onClick={() => {
                     setSelectedStatus("partial");
                     setIsExpanded(false);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all active:scale-95 border flex items-center gap-1 ${
+                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all active:scale-95 border inline-flex items-center gap-1.5 ${
                     selectedStatus === "partial"
-                      ? "bg-amber-500 text-white text-white-force border-amber-500 shadow-sm"
-                      : "bg-[var(--bg-panel)] text-amber-600 dark:text-amber-400 border-[var(--border-glass)] hover:border-amber-500/30"
+                      ? "bg-amber-500 text-white border-amber-500 shadow-sm"
+                      : "bg-[var(--bg-panel)] text-amber-500 border-[var(--border-glass)] hover:border-amber-500/40"
                   }`}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-current" />
                   Qisman ({counts.partial})
                 </button>
               )}
               {counts.paid > 0 && (
                 <button
+                  type="button"
                   onClick={() => {
                     setSelectedStatus("paid");
                     setIsExpanded(false);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all active:scale-95 border flex items-center gap-1 ${
+                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all active:scale-95 border inline-flex items-center gap-1.5 ${
                     selectedStatus === "paid"
-                      ? "bg-emerald-600 text-white text-white-force border-emerald-600 shadow-sm"
-                      : "bg-[var(--bg-panel)] text-emerald-600 dark:text-emerald-400 border-[var(--border-glass)] hover:border-emerald-500/30"
+                      ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                      : "bg-[var(--bg-panel)] text-emerald-500 border-[var(--border-glass)] hover:border-emerald-500/40"
                   }`}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                  To'langan ({counts.paid})
+                  <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                  To&apos;langan ({counts.paid})
                 </button>
               )}
             </div>
           </div>
         )}
 
-        {/* 3. ASOSIY TO'LOVLAR RO'YXATI */}
+        {/* 3. TO'LOVLAR RO'YXATI */}
         <div className="divide-y divide-[var(--border-glass)]">
           {isLoading && payments.length === 0 ? (
             <div className="py-12 flex flex-col items-center justify-center gap-3">
-              <Loader2 size={32} className="animate-spin text-[var(--gold)]" />
-              <p className="text-[10px] font-black text-[var(--text-muted)] uppercase tracking-widest">
-                To'lovlar yuklanmoqda...
+              <Loader2 size={30} className="animate-spin text-[var(--gold)]" />
+              <p className="text-xs font-bold text-[var(--text-muted)]">
+                To&apos;lovlar yuklanmoqda...
               </p>
             </div>
           ) : visiblePayments.length > 0 ? (
             visiblePayments.map((p) => {
               const status = getPaymentStatus(p);
+              const totalContract = Number(p.amount || 0);
+              const paidNum = Number(p.paid_amount ?? (p.is_paid ? p.amount : 0) ?? 0);
+              const remainingNum = Number(
+                status.remainingAmount ?? p.remaining_amount ?? Math.max(0, totalContract - paidNum)
+              );
+              const paidPercent =
+                totalContract > 0 ? Math.min(100, Math.round((paidNum / totalContract) * 100)) : 0;
+
               return (
                 <div
                   key={p.id}
-                  className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 group hover:bg-[var(--gold)]/[0.03] transition-colors"
+                  className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3.5 hover:bg-[var(--gold)]/[0.03] transition-colors"
                 >
-                  <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
-                    {/* Oy qisqartmasi badge */}
+                  {/* Chap qism: Oy, Guruh va Dars tafsiloti */}
+                  <div className="flex items-start gap-3 sm:gap-3.5 min-w-0 flex-1">
                     <div
-                      className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-black text-[9px] border shrink-0 shadow-inner ${status.badgeClass}`}
+                      className={`w-11 h-11 rounded-xl flex items-center justify-center font-black text-xs border shrink-0 shadow-sm ${status.badgeClass}`}
                     >
-                      {new Date(p.month)
-                        .toLocaleDateString("uz-UZ", { month: "short" })
-                        .toUpperCase()}
+                      {formatUzMonthShort(p.month)}
                     </div>
 
-                    {/* Oy va guruh tafsilotlari */}
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-xs sm:text-sm font-black text-[var(--text-primary)] capitalize tracking-tight truncate">
-                          {new Date(p.month).toLocaleDateString("uz-UZ", {
-                            month: "long",
-                            year: "numeric",
-                          })}
-                        </p>
-                        {p.group_name && (
-                          <span className="text-[7px] bg-[var(--gold)]/10 text-[var(--gold)] px-1.5 py-0.5 rounded border border-[var(--gold)]/20 tracking-widest leading-none uppercase font-black">
-                            {p.group_name}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-0.5">
-                        <span className="text-[8px] font-mono text-[var(--text-muted)]">
+                        <h4 className="text-sm sm:text-base font-black text-[var(--text-primary)] tracking-tight">
+                          {formatUzMonth(p.month)}
+                        </h4>
+                        <span className="text-[11px] font-mono text-[var(--text-muted)]">
                           #{p.id}
                         </span>
-                        <span className="text-[8px] font-black text-[var(--text-muted)]">
-                          📅 {p.lessons_count || 0} dars
+                      </div>
+
+                      {p.group_name && (
+                        <div className="flex items-center">
+                          <span
+                            title={p.group_name}
+                            className="inline-flex items-center gap-1 max-w-full sm:max-w-[280px] truncate px-2.5 py-0.5 rounded-lg bg-[var(--bg-void)] border border-[var(--border-glass)] text-[11px] font-bold text-[var(--gold)]"
+                          >
+                            <GraduationCap size={12} className="shrink-0" />
+                            <span className="truncate">{p.group_name}</span>
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[var(--text-muted)]">
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar size={12} className="text-[var(--gold)]" />
+                          {p.lessons_count || 0} ta dars
                         </span>
+
                         {p.absences_count > 0 && (
-                          <span className="text-[8px] font-black text-rose-500">
-                            ⚠️ {p.absences_count} qoldirgan
+                          <span className="inline-flex items-center gap-1 text-rose-500">
+                            <AlertTriangle size={12} />
+                            {p.absences_count} kun qoldirgan
                           </span>
                         )}
-                        {/* Chegirma ko'rinishi */}
-                        {p.refund_amount > 0 && (
-                          <span className="text-[8px] font-black text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
-                            Chegirma: {Math.floor(p.refund_amount).toLocaleString()} UZS
+
+                        {Number(p.refund_amount) > 0 && (
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-bold ${
+                              p.refund_ignored
+                                ? "bg-[var(--bg-void)] border-[var(--border-glass)] text-[var(--text-muted)] line-through"
+                                : "bg-emerald-500/10 border-emerald-500/25 text-emerald-500"
+                            }`}
+                          >
+                            <Percent size={11} />
+                            Chegirma: {formatUzs(p.refund_amount)}
                           </span>
                         )}
                       </div>
                     </div>
                   </div>
 
-                  {/* To'lov summasi va harakat tugmalari */}
-                  <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 border-t sm:border-t-0 border-[var(--border-glass)] pt-2.5 sm:pt-0">
-                    {/* Summa & Status */}
-                    <div className="text-left sm:text-right">
+                  {/* O'ng qism: Summa, Holat va Tugmalar */}
+                  <div className="flex items-center justify-between md:justify-end gap-3 sm:gap-4 border-t md:border-t-0 border-[var(--border-glass)] pt-3 md:pt-0 shrink-0">
+                    <div className="text-left md:text-right space-y-1 min-w-[140px]">
                       {p.is_paid ? (
-                        <div>
-                          <p className="text-xs sm:text-sm font-black text-[var(--text-primary)] tabular-nums">
-                            {(p.paid_amount ?? p.amount)?.toLocaleString()} UZS
+                        <>
+                          <p className="text-base sm:text-lg font-black text-[var(--text-primary)] tabular-nums leading-tight">
+                            {formatUzs(p.paid_amount ?? p.amount)}
                           </p>
-                          <div className="flex items-center gap-1 sm:justify-end text-emerald-600 dark:text-emerald-400">
-                            <CheckCircle2 size={11} />
-                            <span className="text-[8px] font-black uppercase tracking-widest">
-                              To'langan
-                            </span>
+                          <div className="inline-flex items-center gap-1 text-xs font-bold text-emerald-500">
+                            <CheckCircle2 size={13} />
+                            <span>To&apos;langan</span>
                           </div>
-                        </div>
+                          {p.paid_amount != null && Number(p.paid_amount) !== totalContract && (
+                            <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                              Shartnoma: {formatUzs(totalContract)}
+                            </p>
+                          )}
+                        </>
                       ) : p.is_partial ? (
-                        <div>
-                          <p className="text-xs sm:text-sm font-black text-amber-500 tabular-nums">
-                            {Math.floor(status.paidAmount || 0).toLocaleString()} UZS
+                        <>
+                          <p className="text-base sm:text-lg font-black text-amber-500 tabular-nums leading-tight">
+                            {formatUzs(paidNum)}
                           </p>
-                          <p className="text-[8px] font-black text-amber-600/80 uppercase tracking-widest">
-                            Qolgan: {Math.floor(status.remainingAmount || 0).toLocaleString()} UZS
+                          <p className="text-xs font-bold text-rose-500 tabular-nums">
+                            Qoldiq: {formatUzs(remainingNum)}
                           </p>
-                        </div>
-                      ) : (
-                        <div>
-                          <p className="text-xs sm:text-sm font-black text-rose-500 tabular-nums">
-                            {(p.amount || 0).toLocaleString()} UZS
-                          </p>
-                          <div className="flex items-center gap-1 sm:justify-end text-rose-500/70">
-                            <XCircle size={11} />
-                            <span className="text-[8px] font-black uppercase tracking-widest">
-                              Qarzdorlik
-                            </span>
+                          <div className="w-full max-w-[150px] md:ml-auto h-1.5 rounded-full bg-[var(--bg-void)] overflow-hidden border border-[var(--border-glass)]">
+                            <div
+                              className="h-full bg-amber-500 rounded-full transition-all"
+                              style={{ width: `${paidPercent}%` }}
+                            />
                           </div>
-                        </div>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-base sm:text-lg font-black text-rose-500 tabular-nums leading-tight">
+                            {formatUzs(p.remaining_amount ?? p.amount)}
+                          </p>
+                          <div className="inline-flex items-center gap-1 text-xs font-bold text-rose-500">
+                            <XCircle size={13} />
+                            <span>Qarzdorlik</span>
+                          </div>
+                        </>
                       )}
                     </div>
 
-                    {/* Harakatlar (To'lash / O'chirish) */}
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {/* To'lash / Davom etish tugmasi */}
+                    <div className="flex items-center gap-2 shrink-0">
                       {!p.is_paid && canConfirmPayment && studentStatus !== "discount" && (
                         <button
+                          type="button"
                           onClick={() => handlePaymentConfirm(p.id)}
-                          className={`flex items-center gap-1 px-3 py-1.5 rounded-xl border font-black text-[9px] uppercase tracking-wider transition-all active:scale-95 shadow-sm ${
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-black text-xs transition-all active:scale-95 shadow-sm ${
                             p.is_partial
-                              ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500 hover:text-white"
-                              : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500 hover:text-white"
+                              ? "bg-amber-500/15 text-amber-500 border-amber-500/35 hover:bg-amber-500 hover:text-white"
+                              : "bg-emerald-500/15 text-emerald-500 border-emerald-500/35 hover:bg-emerald-500 hover:text-white"
                           }`}
                         >
-                          <CreditCard size={12} />
+                          <CreditCard size={14} />
                           <span>{p.is_partial ? "Davom etish" : "To'lash"}</span>
                         </button>
                       )}
 
-                      {/* Admin o'chirish / tasdiqlangan belgisi */}
                       {(userRole === "super_admin" || userRole === "admin") && !p.is_verified && (
                         <button
+                          type="button"
                           onClick={() => handleDeleteHistory(p.id)}
-                          className="p-1.5 text-rose-500/70 hover:text-rose-600 hover:bg-rose-500/10 rounded-lg transition-all"
+                          className="p-2 rounded-xl border border-transparent text-rose-500/75 hover:text-rose-500 hover:bg-rose-500/10 hover:border-rose-500/20 transition-all"
                           title="O'chirish"
                         >
-                          <Trash2 size={15} />
+                          <Trash2 size={16} />
                         </button>
                       )}
                       {p.is_verified && (
                         <div
-                          className="p-1.5 text-emerald-500 bg-emerald-500/10 rounded-lg cursor-not-allowed"
+                          className="p-2 text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 rounded-xl"
                           title="Super admin tasdiqlagan"
                         >
-                          <CheckCircle2 size={15} />
+                          <CheckCircle2 size={16} />
                         </div>
                       )}
                     </div>
@@ -390,16 +454,17 @@ const StudentHistorySection = ({
           ) : (
             <div className="py-12 text-center text-[var(--text-muted)]">
               <History size={32} className="mx-auto mb-2 opacity-30" />
-              <p className="text-[10px] font-black uppercase tracking-widest">
-                Ushbu filtr bo'yicha to'lovlar mavjud emas
+              <p className="text-xs font-bold">
+                Ushbu filtr bo&apos;yicha to&apos;lovlar mavjud emas
               </p>
               {(selectedGroup || selectedStatus !== "all") && (
                 <button
+                  type="button"
                   onClick={() => {
                     setSelectedGroup("");
                     setSelectedStatus("all");
                   }}
-                  className="mt-2 text-[9px] font-black text-[var(--gold)] hover:underline uppercase tracking-wider"
+                  className="mt-2 text-xs font-bold text-[var(--gold)] hover:underline"
                 >
                   Filtrlarni tozalash
                 </button>
@@ -408,23 +473,24 @@ const StudentHistorySection = ({
           )}
         </div>
 
-        {/* 4. AQLLI CHEKLASH: "BARCHA TO'LOVLARNI KO'RISH" TUGMASI */}
+        {/* 4. BARCHA TO'LOVLARNI KO'RISH */}
         {hasHiddenPayments && (
           <div className="p-3 bg-[var(--bg-void)]/40 border-t border-[var(--border-glass)] text-center">
             <button
+              type="button"
               onClick={() => setIsExpanded(!isExpanded)}
-              className="w-full py-2 px-4 rounded-xl bg-[var(--gold)]/10 hover:bg-[var(--gold)]/20 text-[var(--gold)] border border-[var(--gold)]/20 transition-all font-black text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 active:scale-[0.99] shadow-sm"
+              className="w-full py-2.5 px-4 rounded-xl bg-[var(--gold)]/10 hover:bg-[var(--gold)]/20 text-[var(--gold)] border border-[var(--gold)]/25 transition-all font-black text-xs inline-flex items-center justify-center gap-2 active:scale-[0.99]"
             >
               {isExpanded ? (
                 <>
-                  <ChevronUp size={14} />
-                  <span>Kamroq ko'rsatish (Dastlabki {INITIAL_LIMIT} ta)</span>
+                  <ChevronUp size={15} />
+                  <span>Kamroq ko&apos;rsatish (Dastlabki {INITIAL_LIMIT} ta)</span>
                 </>
               ) : (
                 <>
-                  <ChevronDown size={14} />
+                  <ChevronDown size={15} />
                   <span>
-                    Barcha to'lovlarni ko'rish (+{filteredPayments.length - INITIAL_LIMIT} ta eski oy)
+                    Barcha to&apos;lovlarni ko&apos;rish (+{filteredPayments.length - INITIAL_LIMIT} ta oy)
                   </span>
                 </>
               )}
@@ -433,50 +499,46 @@ const StudentHistorySection = ({
         )}
       </div>
 
-      {/* GURUHLAR TRANSFERI TARIXI (TRANSFER HISTORIA) */}
+      {/* GURUHLAR TRANSFERI TARIXI */}
       {transfers.length > 0 && (
         <div className="lux-card !p-0 overflow-hidden border border-[var(--border-glass)] shadow-sm">
-          <div className="p-4 sm:p-5 border-b border-[var(--border-glass)] flex items-center justify-between bg-blue-500/5">
-            <div className="flex items-center gap-3">
-              <History size={18} className="text-blue-500" />
-              <span className="text-[10px] font-black text-blue-500 uppercase tracking-[0.2em]">
-                Guruhlar Tarixi
+          <div className="p-4 sm:p-5 border-b border-[var(--border-glass)] flex items-center justify-between bg-sky-500/5">
+            <div className="flex items-center gap-2.5">
+              <History size={18} className="text-sky-500" />
+              <span className="text-xs sm:text-sm font-black text-sky-500">
+                Guruh almashtirish tarixi
               </span>
             </div>
-            <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20">
-              {transfers.length} ta o'tkazma
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-500 border border-sky-500/20">
+              {transfers.length} ta
             </span>
           </div>
           <div className="divide-y divide-[var(--border-glass)]">
             {transfers.map((tr) => (
               <div
                 key={tr.id}
-                className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-blue-500/[0.02] transition-all"
+                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-sky-500/[0.02] transition-all"
               >
-                <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-500 shrink-0">
+                <div className="flex items-center gap-3 flex-1 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-sky-500/10 flex items-center justify-center text-sky-500 shrink-0">
                     <LogIn size={16} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[11px] font-black text-[var(--text-primary)] uppercase tracking-tight flex items-center gap-2 truncate">
-                      {tr.from_group_name}{" "}
-                      <ChevronRight size={10} className="text-[var(--gold)] shrink-0" />{" "}
-                      {tr.to_group_name}
+                    <p className="text-xs sm:text-sm font-black text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
+                      <span className="truncate max-w-[160px]">{tr.from_group_name}</span>
+                      <ChevronRight size={13} className="text-[var(--gold)] shrink-0" />
+                      <span className="truncate max-w-[160px]">{tr.to_group_name}</span>
                     </p>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <span className="text-[8px] font-bold text-[var(--text-muted)] uppercase tracking-widest">
-                        {tr.transfer_date}
-                      </span>
-                      <span className="w-1 h-1 rounded-full bg-[var(--border-glass)]"></span>
-                      <span className="text-[8px] font-bold text-[var(--gold)]/60 uppercase tracking-widest">
-                        {tr.marked_by_name}
-                      </span>
+                    <div className="flex items-center gap-2 mt-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                      <span>{tr.transfer_date}</span>
+                      <span>•</span>
+                      <span className="text-[var(--gold)]">{tr.marked_by_name}</span>
                     </div>
                   </div>
                 </div>
-                <div className="text-right shrink-0 flex items-center sm:flex-col items-end gap-2 sm:gap-0.5">
-                  <span className="text-[10px] font-black text-[var(--gold)] tabular-nums">
-                    {Number(tr.new_group_fee).toLocaleString()} UZS
+                <div className="text-left sm:text-right shrink-0">
+                  <span className="text-xs sm:text-sm font-black text-[var(--gold)] tabular-nums">
+                    {formatUzs(tr.new_group_fee)}
                   </span>
                 </div>
               </div>

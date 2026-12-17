@@ -102,15 +102,6 @@ export default function AdminPageFirst() {
 
     return (
         <div className="animate-lux-fade">
-            {/* Title Section */}
-            <div style={{ marginBottom: '40px', display: 'flex', flexDirection: 'column', mdDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: '20px' }}>
-                <div>
-                    <h1 className="gold-text">Umumiy ko'rsatkichlar</h1>
-                    <p style={{ color: 'var(--text-secondary)', marginTop: '8px', fontSize: '14px' }}>Hozirgi filial bo'yicha real vaqtdagi ma'lumotlar.</p>
-                </div>
-
-            </div>
-
             {/* Top Stats Grid - Unified 5-column responsive layout */}
             <div className="lux-grid-5" style={{ marginBottom: '32px' }}>
                 <StatBox label="FAOAL O'QUVCHILAR" value={stats?.students || 0} icon={Users} />

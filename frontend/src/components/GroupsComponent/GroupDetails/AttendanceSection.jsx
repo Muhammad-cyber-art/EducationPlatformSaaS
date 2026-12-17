@@ -50,13 +50,15 @@ const AttendanceSection = ({
   const menuButtonRef = useRef(null);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
 
-  // Track menu button position when menu opens
+  // Track menu button position when menu opens (clamped inside viewport)
   useEffect(() => {
     if (isMobileMenuOpen && menuButtonRef.current) {
       const rect = menuButtonRef.current.getBoundingClientRect();
+      const menuWidth = Math.min(224, window.innerWidth - 16);
+      const clampedLeft = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8));
       setMenuPosition({
         top: rect.bottom + 8,
-        left: rect.left + rect.width - 224 // 224 is w-56 (224px)
+        left: clampedLeft
       });
     }
   }, [isMobileMenuOpen]);
@@ -150,10 +152,10 @@ const AttendanceSection = ({
   };
 
   return (
-    <div className="lux-card-static !p-0 pb-10 shadow-xl relative">
+    <div className="lux-card-static !rounded-lg md:!rounded-[28px] !p-0 pb-8 sm:pb-10 shadow-xl relative min-w-0 max-w-full overflow-hidden">
       {/* BULK ACTION BAR - Floating Premium UI */}
       {markedCount > 0 && typeof document !== 'undefined' && createPortal(
-        <div className="fixed bottom-10 left-1/2 -translate-x-1/2 z-[9999] animate-in fade-in zoom-in slide-in-from-bottom-10 duration-500 w-[95%] max-w-[800px] sm:w-auto">
+        <div className="fixed bottom-24 md:bottom-8 left-1/2 -translate-x-1/2 z-[9999] animate-in fade-in zoom-in slide-in-from-bottom-10 duration-500 w-[calc(100vw-24px)] max-w-[800px] sm:w-auto">
           <div 
             className="bg-[var(--bg-panel)] border-2 border-[var(--gold)] rounded-2xl p-2 sm:p-4 flex flex-col sm:flex-row items-center gap-3 sm:gap-6"
             style={{ boxShadow: '0 25px 50px var(--shadow-color), var(--gold-glow)' }}
@@ -208,7 +210,7 @@ const AttendanceSection = ({
 
       {/* Special Day Banner */}
       {isSpecialDay && !isCanceledDay && (
-        <div className="bg-emerald-500/10 border-b border-emerald-500/20 px-8 py-3 flex items-center justify-between animate-in slide-in-from-top duration-300">
+        <div className="bg-emerald-500/10 border-b border-emerald-500/20 px-4 sm:px-6 py-3 flex items-center justify-between gap-2 animate-in slide-in-from-top duration-300">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center text-emerald-500">
               <Info size={16} />
@@ -231,7 +233,7 @@ const AttendanceSection = ({
 
       {/* Canceled Day Banner */}
       {isCanceledDay && (
-        <div className="bg-rose-500/10 border-b border-rose-500/20 px-8 py-3 flex items-center justify-between animate-in slide-in-from-top duration-300">
+        <div className="bg-rose-500/10 border-b border-rose-500/20 px-4 sm:px-6 py-3 flex items-center justify-between gap-2 animate-in slide-in-from-top duration-300">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-rose-500/20 flex items-center justify-center text-rose-500">
               <X size={16} />
@@ -252,48 +254,48 @@ const AttendanceSection = ({
         </div>
       )}
 
-      <div className="p-2 sm:p-3 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
-        <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
-          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-[var(--bg-void)] border border-[var(--border-glass)] flex items-center justify-center text-[var(--gold)] shadow-inner shrink-0">
+      <div className="p-3 sm:p-4 flex items-center justify-between gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-[var(--bg-void)] border border-[var(--border-glass)] flex items-center justify-center text-[var(--gold)] shadow-inner shrink-0">
             <Users size={14} className="sm:size-[18px]" />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="text-sm sm:text-xl font-bold text-[var(--text-primary)] capitalize tracking-tight flex items-center gap-1.5 sm:gap-2 truncate">
+            <h3 className="text-sm sm:text-lg font-bold text-[var(--text-primary)] capitalize tracking-tight flex items-center gap-1 sm:gap-2 flex-wrap">
               <span>Davomat</span>
               {!isLessonDay ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-zinc-500/10 border border-zinc-500/20 text-[var(--text-muted)] text-[8px] font-black tracking-widest flex items-center gap-1 shrink-0">
+                <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-zinc-500/10 border border-zinc-500/20 text-[var(--text-muted)] text-[7px] sm:text-[8px] font-black tracking-widest flex items-center gap-1 shrink-0">
                   DARS YO'Q
                 </span>
               ) : isCanceledDay ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-500 text-[8px] font-black tracking-widest flex items-center gap-1 shrink-0">
+                <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-500 text-[7px] sm:text-[8px] font-black tracking-widest flex items-center gap-1 shrink-0">
                   BEKOR QILINGAN
                 </span>
               ) : isAttendanceConfirmed ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-[8px] font-black tracking-widest flex items-center gap-1 shadow-[0_0_10px_rgba(16,185,129,0.1)] shrink-0">
-                  <Check size={10} strokeWidth={3} /> TAYYOR
+                <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-[7px] sm:text-[8px] font-black tracking-widest flex items-center gap-1 shadow-[0_0_10px_rgba(16,185,129,0.1)] shrink-0">
+                  <Check size={9} strokeWidth={3} /> TAYYOR
                 </span>
               ) : (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-500 text-[8px] font-black tracking-widest flex items-center gap-1 shrink-0">
+                <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-500 text-[7px] sm:text-[8px] font-black tracking-widest flex items-center gap-1 shrink-0">
                   OLINMAGAN
                 </span>
               )}
             </h3>
-            <p className="text-[8px] sm:text-[10px] font-bold text-[var(--text-muted)] capitalize tracking-wider font-sans mt-0.5 truncate">
+            <p className="text-[9px] sm:text-[10px] font-bold text-[var(--text-muted)] capitalize tracking-wider font-sans mt-0.5 truncate">
               Sana: <span className="text-[var(--gold)]">{selectedDate}</span>
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-          {/* Desktop buttons - show all */}
-          <div className="hidden sm:flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 ml-auto">
+          {/* Desktop buttons (xl and up) */}
+          <div className="hidden xl:flex flex-wrap items-center justify-end gap-2">
             {canTakeAttendance && (
               <button
                 onClick={() => setIsSpecialLessonModalOpen(true)}
-                className="flex items-center justify-center px-4 h-11 border border-[var(--gold)]/30 text-[var(--gold)] rounded-xl font-black text-[10px] uppercase tracking-wider transition-all hover:bg-[var(--gold)]/10 active:scale-95 shadow-lg bg-[var(--bg-panel)]"
+                className="flex items-center justify-center px-3.5 h-10 border border-[var(--gold)]/30 text-[var(--gold)] rounded-xl font-black text-[10px] uppercase tracking-wider transition-all hover:bg-[var(--gold)]/10 active:scale-95 shadow-lg bg-[var(--bg-panel)] whitespace-nowrap"
                 title="Dars qo'shish"
               >
-                <Plus size={18} /> <span className="ml-2">Dars qo'shish</span>
+                <Plus size={16} /> <span className="ml-1.5">Dars qo'shish</span>
               </button>
             )}
 
@@ -301,10 +303,10 @@ const AttendanceSection = ({
               <button
                 onClick={handleCancelLesson}
                 disabled={loadingAction}
-                className="flex items-center justify-center px-4 h-11 border border-rose-500/30 text-rose-500 rounded-xl font-black text-[10px] uppercase tracking-wider transition-all hover:bg-rose-500/10 active:scale-95 shadow-lg bg-[var(--bg-panel)] disabled:opacity-50"
+                className="flex items-center justify-center px-3.5 h-10 border border-rose-500/30 text-rose-500 rounded-xl font-black text-[10px] uppercase tracking-wider transition-all hover:bg-rose-500/10 active:scale-95 shadow-lg bg-[var(--bg-panel)] disabled:opacity-50 whitespace-nowrap"
                 title="Darsni bekor qilish"
               >
-                {loadingAction ? <Loader2 size={18} className="animate-spin" /> : <X size={18} />} <span className="ml-2">Darsni bekor qilish</span>
+                {loadingAction ? <Loader2 size={16} className="animate-spin" /> : <X size={16} />} <span className="ml-1.5">Bekor qilish</span>
               </button>
             )}
 
@@ -312,10 +314,10 @@ const AttendanceSection = ({
               <button
                 onClick={handleReactivateLesson}
                 disabled={loadingAction}
-                className="flex items-center justify-center px-4 h-11 border border-emerald-500/30 text-emerald-500 rounded-xl font-black text-[10px] uppercase tracking-wider transition-all hover:bg-emerald-500/10 active:scale-95 shadow-lg bg-[var(--bg-panel)] disabled:opacity-50"
+                className="flex items-center justify-center px-3.5 h-10 border border-emerald-500/30 text-emerald-500 rounded-xl font-black text-[10px] uppercase tracking-wider transition-all hover:bg-emerald-500/10 active:scale-95 shadow-lg bg-[var(--bg-panel)] disabled:opacity-50 whitespace-nowrap"
                 title="Darsni qayta faollashtirish"
               >
-                {loadingAction ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />} <span className="ml-2">Qayta faollashtirish</span>
+                {loadingAction ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} <span className="ml-1.5">Faollashtirish</span>
               </button>
             )}
 
@@ -327,56 +329,59 @@ const AttendanceSection = ({
                 queryClient.refetchQueries(['homeworks', group_id]);
                 queryClient.refetchQueries(['mock-tests', group_id]);
               }}
-              className="flex items-center justify-center w-11 h-11 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-glass)] text-[var(--text-secondary)] hover:text-[var(--gold)] hover:border-[var(--gold)]/30 transition-all shadow-lg active:scale-95"
+              className="flex items-center justify-center w-10 h-10 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-glass)] text-[var(--text-secondary)] hover:text-[var(--gold)] hover:border-[var(--gold)]/30 transition-all shadow-lg active:scale-95 shrink-0"
               title="Yangilash"
             >
-              <RotateCw size={18} />
+              <RotateCw size={16} />
             </button>
           </div>
           
-          {/* Mobile buttons - show confirm and 3 dots */}
-          <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+          {/* Mobile & Tablet buttons (< xl) - show confirm and 3 dots */}
+          <div className="flex xl:hidden items-center justify-end gap-1.5 shrink-0">
             {canTakeAttendance && (
               <button
+                type="button"
                 onClick={() => handleConfirmAttendance(isLessonDay)}
                 disabled={!canEditAttendance || !isLessonDay || isCanceledDay || loadingAction}
-                className="flex items-center justify-center px-3 h-9 bg-[var(--gold)] text-white rounded-xl font-black text-[9px] uppercase tracking-wider transition-all hover:opacity-90 active:scale-95 shadow-[var(--gold-glow)] shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
+                className="flex items-center justify-center !px-2.5 sm:!px-4 !py-0 h-8 sm:h-10 bg-[var(--gold)] text-white !rounded-lg sm:!rounded-xl font-black text-[10px] uppercase tracking-wider transition-all hover:opacity-90 active:scale-95 shadow-[var(--gold-glow)] shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none whitespace-nowrap"
                 title={!isLessonDay || isCanceledDay ? 'Bu sanada dars yo‘q — davomat olinmaydi' : isAttendanceConfirmed ? "Davomatni saqlash" : "Davomatni tasdiqlash"}
               >
-                <Check size={14} strokeWidth={3} /> <span className="ml-1.5">{isAttendanceConfirmed ? "Saqlash" : "Tasdiqlash"}</span>
+                <Check size={13} strokeWidth={3} className="shrink-0" />
+                <span className="ml-1">{isAttendanceConfirmed ? "Saqlash" : "Tasdiqlash"}</span>
               </button>
             )}
             
-            {/* 3-dot menu for mobile */}
+            {/* 3-dot menu for mobile & tablet */}
             <button
+              type="button"
               ref={menuButtonRef}
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-glass)] text-[var(--text-secondary)] hover:text-[var(--gold)] hover:border-[var(--gold)]/30 transition-all shadow-md active:scale-95 shrink-0"
+              className="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 !p-0 !rounded-lg sm:!rounded-xl bg-[var(--bg-panel)] border border-[var(--border-glass)] text-[var(--text-secondary)] hover:text-[var(--gold)] hover:border-[var(--gold)]/30 transition-all shadow-md active:scale-95 shrink-0"
               title="Boshqa amallar"
             >
-              <MoreVertical size={16} />
+              <MoreVertical size={15} className="shrink-0" />
             </button>
           </div>
           
-          {/* Desktop confirm button (separate so it's always visible on desktop) */}
+          {/* Desktop confirm button (xl and up) */}
           {canTakeAttendance && (
             <button
               onClick={() => handleConfirmAttendance(isLessonDay)}
               disabled={!canEditAttendance || !isLessonDay || isCanceledDay || loadingAction}
-              className="hidden sm:flex items-center justify-center px-6 h-11 bg-[var(--gold)] text-white rounded-xl font-black text-[10px] uppercase tracking-widest transition-all hover:opacity-90 active:scale-95 shadow-[var(--gold-glow)] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
+              className="hidden xl:flex items-center justify-center px-5 h-10 bg-[var(--gold)] text-white rounded-xl font-black text-[10px] uppercase tracking-widest transition-all hover:opacity-90 active:scale-95 shadow-[var(--gold-glow)] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none whitespace-nowrap shrink-0"
               title={!isLessonDay || isCanceledDay ? 'Bu sanada dars yo‘q — davomat olinmaydi' : isAttendanceConfirmed ? "Davomatni saqlash" : "Davomatni tasdiqlash"}
             >
-              <Check size={20} strokeWidth={3} /> <span className="ml-2">{isAttendanceConfirmed ? "Saqlash" : "Tasdiqlash"}</span>
+              <Check size={18} strokeWidth={3} /> <span className="ml-2">{isAttendanceConfirmed ? "Saqlash" : "Tasdiqlash"}</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Mobile Menu Portal */}
+      {/* Mobile & Tablet Menu Portal */}
       {isMobileMenuOpen && typeof document !== 'undefined' && createPortal(
         <div 
           ref={mobileMenuRef}
-          className="fixed w-56 bg-[var(--bg-panel)] border border-[var(--border-glass)] rounded-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 origin-top-right z-[9999] p-0"
+          className="fixed w-56 max-w-[calc(100vw-16px)] bg-[var(--bg-panel)] border border-[var(--border-glass)] rounded-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 origin-top-right z-[9999] p-0"
           style={{ 
             top: `${menuPosition.top}px`, 
             left: `${menuPosition.left}px` 
@@ -438,7 +443,7 @@ const AttendanceSection = ({
       )}
 
       {!isGroupLogicActive && !isEditing && (
-        <div className="mx-8 mt-2 mb-2 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-4 animate-in fade-in slide-in-from-top-2 duration-500">
+        <div className="mx-3 sm:mx-6 mt-2 mb-2 p-3.5 sm:p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-3 sm:gap-4 animate-in fade-in slide-in-from-top-2 duration-500">
           <div className="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-500">
             <Lock size={20} />
           </div>
@@ -452,7 +457,7 @@ const AttendanceSection = ({
       )}
 
       {!isLessonDay && isGroupLogicActive && (
-        <div className="mx-4 sm:mx-8 mt-2 mb-2 p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center gap-3 animate-in fade-in duration-300">
+        <div className="mx-3 sm:mx-6 mt-2 mb-2 p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center gap-3 animate-in fade-in duration-300">
           <div className="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
             <Info size={16} />
           </div>
@@ -544,7 +549,7 @@ const AttendanceSection = ({
 
 
       {/* DIRECTORY LIST */}
-      <div className="md:hidden p-4 space-y-4">
+      <div className="md:hidden p-2 sm:p-3 space-y-1.5">
         <GroupsStudent
           students={filteredStudents}
           canEdit={canEditAttendance && isLessonDay && !isCanceledDay}
@@ -563,11 +568,11 @@ const AttendanceSection = ({
         />
       </div>
 
-      <div className="hidden  md:block overflow-x-auto text-[var(--text-primary)]">
-        <table className="w-full text-left">
+      <div className="hidden md:block w-full max-w-full overflow-x-auto text-[var(--text-primary)]">
+        <table className="w-full min-w-[980px] text-left border-collapse">
           <thead>
-            <tr className="border-b border-[var(--border-glass)] text-[var(--text-muted)] text-[9px] font-black capitalize tracking-[0.4em]">
-              <th className="px-8 py-6 w-16 text-center">
+            <tr className="border-b border-[var(--border-glass)] text-[var(--text-muted)] text-[9px] font-black uppercase tracking-[0.28em]">
+              <th className="px-3 py-5 w-14 text-center">
                 <div 
                   onClick={() => {
                     if (markedCount === manageableStudents.length && manageableStudents.length > 0) {
@@ -583,12 +588,13 @@ const AttendanceSection = ({
                   </div>
                 </div>
               </th>
-              <th className="px-8 py-6">O'quvchi</th>
-              <th className="px-8 py-6 text-center">To'lov holati</th>
-              <th className="px-8 py-6 text-center">Imtiyoz</th>
-              <th className="px-8 py-6">Telefon</th>
-              <th className="px-8 py-6 text-center">Davomat</th>
-              <th className="px-8 py-6 text-center">Amallar</th>
+              <th className="px-4 py-5 whitespace-nowrap">O&apos;quvchi</th>
+              <th className="px-4 py-5 text-center whitespace-nowrap">To&apos;lov holati</th>
+              <th className="px-4 py-5 text-center whitespace-nowrap">Imtiyoz</th>
+              <th className="px-4 py-5 whitespace-nowrap">Telefon</th>
+              <th className="px-4 py-5 text-center whitespace-nowrap">Davomat</th>
+              <th className="px-4 py-5 whitespace-nowrap">Izoh</th>
+              <th className="sticky right-0 z-20 bg-[var(--bg-panel)] border-l border-[var(--border-glass)] shadow-[-8px_0_16px_-6px_var(--shadow-color)] px-4 py-5 text-center whitespace-nowrap">Amallar</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border-glass)]">

@@ -81,7 +81,8 @@ export const useMentorProfile = () => {
 
   const [state, dispatch] = useReducer(reducer, initialState);
 
-  const realMentorId = user_info?.role === "mentor" ? user_info?.user_id : mentor_id;
+  const tokenRole = (user_info?.role || "").toLowerCase();
+  const realMentorId = (tokenRole === "mentor" || !mentor_id) ? user_info?.user_id : mentor_id;
   const effectiveBranchId = state.selectedBranch?.id || currentBranchId || branchId;
 
   const { data: userData = {} } = useQuery({
@@ -237,8 +238,20 @@ export const useMentorProfile = () => {
   const perms = userData.permissions || {};
   const isSuperAdmin = userRole === "super_admin";
   const isAdmin = userRole === "admin";
-  const isOwnProfile = userRole === "mentor" && Number(realMentorId) === Number(user_info?.user_id);
+  const ownUserId = user_info?.user_id ?? userData?.id;
+  const isOwnProfile = userRole === "mentor" && (!mentor_id || Number(realMentorId) === Number(ownUserId));
   const canEditMentor = (isSuperAdmin || isAdmin || perms.teachers === true) && !isOwnProfile;
+
+  const LogOut = useCallback(() => {
+    if (!window.confirm("Tizimdan chiqmoqchimisiz?")) return;
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("refresh_token");
+    localStorage.removeItem("user_info");
+    localStorage.removeItem("tenant_schema");
+    localStorage.removeItem("marked_students");
+    queryClient.clear();
+    window.location.href = "/";
+  }, [queryClient]);
 
   return {
     state,
@@ -248,11 +261,13 @@ export const useMentorProfile = () => {
     isMentorLoading,
     staffBranches,
     isSuperAdmin,
+    isOwnProfile,
     canEditMentor,
     handleUpdate,
     handleDelete,
     handleRemoveFromBranch,
     handleRemoveBranchAccess,
+    LogOut,
     permMutation,
     navigate,
     queryClient,

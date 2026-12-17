@@ -1,81 +1,99 @@
-import React from"react";
-import { Phone, ArrowUpRight } from"lucide-react";
+import React from "react";
+import { Phone, ChevronRight } from "lucide-react";
 
 const getInitials = (name) => {
- if (!name) return"?";
- return name.split("").map((n) => n[0]).slice(0, 2).join("").toUpperCase();
+    if (!name) return "?";
+    return name
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((n) => n[0])
+        .slice(0, 2)
+        .join("")
+        .toUpperCase();
+};
+
+const getStatusInfo = (status) => {
+    switch (status) {
+        case "low_income":
+            return { label: "Kam Ta'minlangan", color: "var(--gold)" };
+        case "discount":
+            return { label: "Imtiyozli", color: "var(--gold)" };
+        case "negotiated":
+            return { label: "Kelishilgan", color: "var(--gold)" };
+        case "teacher_negotiated":
+            return { label: "O'qit. kelishgan", color: "var(--gold)" };
+        default:
+            return { label: "Faol", color: "#10b981" };
+    }
 };
 
 const GlobalStudentCard = ({ student, onClick }) => {
- return (
- <div
- className="lux-card group relative"
- onClick={onClick}
- style={{
- cursor:'pointer', display:'flex', flexDirection:'column',
- padding:'24px', transition:'all 0.4s cubic-bezier(0.23, 1, 0.32, 1)'
- }}
- >
- {/* Card Header */}
- <div style={{ display:'flex', justifyContent:'space-between', marginBottom:'24px' }}>
- <div style={{
- width:'56px', height:'56px', borderRadius:'16px',
- background:'var(--bg-void)', border:'1px solid var(--border-highlight)',
- display:'flex', alignItems:'center', justifyContent:'center',
- fontSize:'18px', fontWeight:'800', color:'var(--gold)',
- boxShadow:'var(--gold-glow)', overflow:'hidden'
- }}>
- {student.image ? (
- <img src={student.image} alt={student.full_name} style={{ width:'100%', height:'100%', objectFit:'cover' }} />
- ) : getInitials(student.full_name)}
- </div>
- <div className="lux-nav-item active" style={{ padding:'4px 12px', fontSize:'10px', height:'fit-content', borderRadius:'8px' }}>
- ID #{student.id}
- </div>
- </div>
+    const statusInfo = getStatusInfo(student.status);
 
- {/* Card Body */}
- <div style={{ flex: 1, marginBottom:'24px' }}>
- <h3 style={{ fontSize:'17px', color:'var(--text-primary)', fontWeight:'600', marginBottom:'4px' }} className="truncate">{student.full_name}</h3>
- <div style={{ display:'flex', alignItems:'center', gap:'6px', color:'var(--text-secondary)', fontSize:'13px' }}>
- <Phone size={14} style={{ opacity: 0.5 }} />
- <span>{student.phone}</span>
- </div>
- </div>
+    return (
+        <div
+            className="lux-card !rounded-[6px] !px-2.5 !py-2 group relative cursor-pointer transition-all hover:border-[var(--gold)]/50 active:scale-[0.99]"
+            onClick={onClick}
+            style={{ borderRadius: "6px" }}
+        >
+            <div className="flex items-center gap-2.5 min-w-0">
+                {/* Compact Avatar */}
+                <div className="w-9 h-9 rounded-md bg-[var(--bg-void)] border border-[var(--border-highlight)] flex items-center justify-center text-xs font-extrabold text-[var(--gold)] shrink-0 overflow-hidden">
+                    {student.image ? (
+                        <img
+                            src={student.image}
+                            alt={student.full_name}
+                            className="w-full h-full object-cover"
+                        />
+                    ) : (
+                        getInitials(student.full_name)
+                    )}
+                </div>
 
- {/* Card Footer */}
- <div style={{ display:'flex', flexDirection:'column', gap:'12px', paddingTop:'16px', borderTop: '1px solid var(--border-glass)' }}>
- <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
- <span style={{ fontSize:'10px', color:'var(--text-secondary)', textTransform:'capitalize', fontWeight:'800', letterSpacing:'1px' }}>Guruh</span>
- <span style={{ fontSize:'12px', color:'var(--gold)', fontWeight:'700' }} className="truncate max-w-[150px]">{student.group?.name ||"Yakkaxon"}</span>
- </div>
- <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
- <span style={{ fontSize:'10px', color:'var(--text-secondary)', textTransform:'capitalize', fontWeight:'800', letterSpacing:'1px' }}>Holat</span>
- <div style={{ display:'flex', alignItems:'center', gap:'6px' }}>
- <div style={{
- width:'6px', height:'6px', borderRadius:'50%',
- background: student.status ==='regular' ?'#10b981' :'var(--gold)',
- boxShadow: student.status ==='regular' ?'0 0 10px #10b981' :'0 0 10px var(--gold)'
- }}></div>
- <span style={{
- fontSize:'11px',
- color: student.status ==='regular' ?'#10b981' :'var(--gold)',
- fontWeight:'700'
- }}>
- {student.status ==='low_income' ?"Kam Ta'minlangan" :
- student.status ==='discount' ?'Imtiyozli' :
- student.status ==='negotiated' ?'Kelishilgan' :
- student.status ==='teacher_negotiated' ?'O\'qit. kelishgan' :'Faol'}
- </span>
- </div>
- </div>
- </div>
+                {/* Main Info */}
+                <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                        <h3 className="text-[13px] font-bold text-[var(--text-primary)] truncate leading-tight">
+                            {student.full_name}
+                        </h3>
+                        <span className="px-1.5 py-0.5 rounded bg-[var(--gold-dim)] text-[var(--gold)] text-[9px] font-black tracking-wide shrink-0">
+                            #{student.id}
+                        </span>
+                    </div>
 
- <div style={{ position:'absolute', bottom:'24px', right:'24px', opacity: 0 }} className="group-hover:opacity-100 transition-opacity">
- <ArrowUpRight size={20} color="var(--gold)" />
- </div>
- </div>
- );
+                    <div className="mt-1 flex items-center flex-wrap gap-x-2.5 gap-y-0.5 min-w-0">
+                        {student.phone && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold font-mono text-[var(--text-secondary)] shrink-0">
+                                <Phone size={10} className="text-[var(--gold)] opacity-80 shrink-0" />
+                                <span>{student.phone}</span>
+                            </span>
+                        )}
+
+                        <span className="text-[10px] font-bold text-[var(--gold)] truncate max-w-[140px]">
+                            {student.group?.name || "Yakkaxon"}
+                        </span>
+
+                        <span
+                            className="inline-flex items-center gap-1 text-[10px] font-bold shrink-0"
+                            style={{ color: statusInfo.color }}
+                        >
+                            <span
+                                className="w-1.5 h-1.5 rounded-full shrink-0"
+                                style={{ backgroundColor: statusInfo.color }}
+                            />
+                            {statusInfo.label}
+                        </span>
+                    </div>
+                </div>
+
+                <ChevronRight
+                    size={15}
+                    className="text-[var(--text-muted)] group-hover:text-[var(--gold)] group-hover:translate-x-0.5 transition-all shrink-0"
+                />
+            </div>
+        </div>
+    );
 };
 
 export default GlobalStudentCard;

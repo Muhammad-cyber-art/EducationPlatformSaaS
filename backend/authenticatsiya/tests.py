@@ -146,6 +146,37 @@ class AuthAPITests(APITestCase):
         response = self.client.get(url)
         self.assertEqual(len(response.data.get('results', response.data)), 2) # mentor1 and sam_mentor
 
+    def test_username_uniqueness_and_check_endpoint(self):
+        check_url = reverse('user-check-username')
+        register_url = reverse('user-list')
+
+        # Mentor cannot probe usernames
+        self.client.force_authenticate(user=self.mentor)
+        self.assertEqual(self.client.get(check_url, {'username': 'admin1'}).status_code, status.HTTP_403_FORBIDDEN)
+
+        # Admin / SuperAdmin can check username availability (case-insensitive)
+        self.client.force_authenticate(user=self.admin)
+        taken_res = self.client.get(check_url, {'username': 'ADMIN1'})
+        self.assertEqual(taken_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(taken_res.data['exists'])
+        self.assertFalse(taken_res.data['available'])
+
+        free_res = self.client.get(check_url, {'username': 'brand_new_mentor'})
+        self.assertEqual(free_res.status_code, status.HTTP_200_OK)
+        self.assertFalse(free_res.data['exists'])
+        self.assertTrue(free_res.data['available'])
+
+        # Creating with existing username (even different case) fails with Uzbek message
+        dup_res = self.client.post(register_url, {
+            'username': 'Mentor1',
+            'password': 'password123',
+            'role': 'mentor',
+            'branch_id': self.branch.id,
+        })
+        self.assertEqual(dup_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('username', dup_res.data)
+        self.assertIn('mavjud', str(dup_res.data['username'][0]).lower())
+
 
 class CrossTenantAuthSecurityTests(APITestCase):
     """Multi-tenant JWT xavfsizligini tekshiruvchi testlar."""

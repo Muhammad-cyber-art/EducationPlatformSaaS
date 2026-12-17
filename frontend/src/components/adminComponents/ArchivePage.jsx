@@ -25,12 +25,15 @@ export default function ArchivePage() {
     : currentBranchId;
 
   const globalSearch = useSelector((state) => state.mentor?.searchQuery || "");
+  const [localSearch, setLocalSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
+  const effectiveSearch = (localSearch || globalSearch || "").trim();
+
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(globalSearch), 400);
+    const timer = setTimeout(() => setDebouncedSearch(effectiveSearch), 350);
     return () => clearTimeout(timer);
-  }, [globalSearch]);
+  }, [effectiveSearch]);
 
   const {
     studentsQuery,
@@ -102,7 +105,7 @@ export default function ArchivePage() {
         : groupsQuery;
 
   return (
-    <div className="animate-lux-fade px-3 sm:px-6 pt-3 pb-12 space-y-3.5 relative">
+    <div className="animate-lux-fade px-2.5 sm:px-6 pt-3 pb-24 md:pb-12 space-y-3 relative">
       {/* Atmosphere Background */}
       <div className="fixed inset-0 pointer-events-none -z-10">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-radial-gradient opacity-[0.03]"></div>
@@ -111,54 +114,66 @@ export default function ArchivePage() {
 
       {/* BULK ACTION BAR - Floating Premium UI */}
       {markedCount > 0 && (
-        <div className="fixed bottom-10 left-1/2 -translate-x-1/2 z-[1000] animate-in fade-in zoom-in slide-in-from-bottom-10 duration-500 w-[95%] max-w-[850px] sm:w-auto">
-          <div className="bg-[#0a0a0a]/95 backdrop-blur-md border border-[var(--gold)]/40 rounded-2xl p-2 sm:p-3 shadow-[0_25px_60px_rgba(0,0,0,0.8)] flex flex-col sm:flex-row items-center gap-3 sm:gap-4">
+        <div className="fixed bottom-20 md:bottom-8 left-1/2 -translate-x-1/2 z-[1000] animate-in fade-in zoom-in slide-in-from-bottom-10 duration-300 w-[calc(100vw-20px)] max-w-[780px] sm:w-auto">
+          <div className="bg-[var(--bg-panel)]/95 backdrop-blur-md border-2 border-[var(--gold)] rounded-xl p-2 sm:p-3 shadow-[0_20px_50px_var(--shadow-color)] flex flex-col sm:flex-row items-center gap-2 sm:gap-4">
 
             {/* Left Info Section */}
-            <div className="flex items-center gap-4 px-4 py-2 sm:border-r sm:border-white/10 sm:pr-6">
-              <div className="w-10 h-10 rounded-xl bg-[var(--gold)] flex items-center justify-center text-white font-black text-lg shadow-[0_0_15px_rgba(184,134,11,0.3)]">
-                {markedCount}
+            <div className="flex items-center justify-between w-full sm:w-auto gap-3 px-2 py-1 sm:border-r sm:border-[var(--border-glass)] sm:pr-5">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-[var(--gold)] flex items-center justify-center text-white font-black text-sm sm:text-base shadow-[0_0_12px_rgba(184,134,11,0.3)]">
+                  {markedCount}
+                </div>
+                <div className="text-left">
+                  <p className="text-[9px] font-black text-[var(--gold)] uppercase tracking-widest leading-none mb-0.5">Tanlangan</p>
+                  <p className="text-xs font-bold text-[var(--text-primary)] whitespace-nowrap">Arxiv ma&apos;lumotlari</p>
+                </div>
               </div>
-              <div className="text-left">
-                <p className="text-[10px] font-black text-[var(--gold)] uppercase tracking-widest leading-none mb-1">Tanlangan</p>
-                <p className="text-[12px] font-bold text-white whitespace-nowrap">Arxiv ma'lumotlari</p>
-              </div>
+              <button
+                type="button"
+                onClick={() => setMarkedItems({})}
+                className="sm:hidden w-8 h-8 !p-0 rounded-lg bg-[var(--bg-void)] text-[var(--text-muted)] border border-[var(--border-glass)] flex items-center justify-center"
+                title="Yopish"
+              >
+                <X size={16} />
+              </button>
             </div>
 
             {/* Actions Section */}
-            <div className="flex items-center gap-2 w-full sm:w-auto px-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
               <button
+                type="button"
                 onClick={() => onBulkAction('restore')}
-                className="flex-1 sm:flex-none h-11 px-6 rounded-xl bg-emerald-600/10 text-emerald-500 border border-emerald-500/20 font-black text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-emerald-600 hover:text-white transition-all active:scale-95 group whitespace-nowrap"
+                className="flex-1 sm:flex-none h-9 sm:h-10 px-4 rounded-lg bg-emerald-600/10 text-emerald-500 border border-emerald-500/25 font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 hover:bg-emerald-600 hover:text-white transition-all active:scale-95 whitespace-nowrap"
               >
-                <RotateCcw size={14} />
-                <span>Hammasini Tiklash</span>
+                <RotateCcw size={13} />
+                <span>Tiklash</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => onBulkAction('delete')}
-                className="flex-1 sm:flex-none h-11 px-6 rounded-xl bg-red-600/10 text-red-500 border border-red-500/20 font-black text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-red-600 hover:text-white transition-all shadow-lg active:scale-95 group whitespace-nowrap"
+                className="flex-1 sm:flex-none h-9 sm:h-10 px-4 rounded-lg bg-red-600/10 text-red-500 border border-red-500/25 font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 hover:bg-red-600 hover:text-white transition-all active:scale-95 whitespace-nowrap"
               >
-                <Trash2 size={14} className="group-hover:rotate-12 transition-transform" />
-                <span>Butunlay O'chirish</span>
+                <Trash2 size={13} />
+                <span>O&apos;chirish</span>
               </button>
 
-              {/* Close Button Integrated */}
-              <div className="w-[1px] h-8 bg-[var(--border-glass)] mx-2 hidden sm:block"></div>
+              <div className="w-[1px] h-7 bg-[var(--border-glass)] mx-1 hidden sm:block"></div>
 
               <button
+                type="button"
                 onClick={() => setMarkedItems({})}
-                className="w-11 h-11 shrink-0 rounded-xl bg-[var(--bg-void)] text-[var(--text-muted)] border border-[var(--border-glass)] flex items-center justify-center hover:bg-[var(--gold)]/10 hover:text-[var(--text-primary)] transition-all active:scale-95"
+                className="hidden sm:flex w-10 h-10 !p-0 shrink-0 rounded-lg bg-[var(--bg-void)] text-[var(--text-muted)] border border-[var(--border-glass)] items-center justify-center hover:bg-[var(--gold)]/10 hover:text-[var(--text-primary)] transition-all active:scale-95"
                 title="Yopish"
               >
-                <X size={18} />
+                <X size={16} />
               </button>
             </div>
           </div>
         </div>
       )}
 
-      <ArchiveHeader />
+      <ArchiveHeader searchQuery={localSearch} onSearchChange={setLocalSearch} />
 
       <ArchiveTabs tabs={tabs} activeTab={activeTab} setActiveTab={handleTabChange} />
 

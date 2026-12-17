@@ -1,5 +1,5 @@
 import React from "react";
-import { Loader2, ChevronRight, Camera, Copy, Phone, Eye, EyeOff, Save, Trash2, Building2, Activity, UserMinus, ShieldCheck } from "lucide-react";
+import { Loader2, ChevronRight, Camera, Copy, Phone, Eye, EyeOff, Save, Trash2, Building2, Activity, UserMinus, LogOut as LogOutIcon } from "lucide-react";
 import toast from "react-hot-toast";
 
 // Hooks
@@ -8,6 +8,8 @@ import { useMentorProfile } from "./MentorProfile/useMentorProfile";
 // Components
 import MentorsGroupCards from "./MentorsGroupCards";
 import StaffTransferModal from "../SuperAdmin/StaffTransferModal";
+import ThemeToggle from "../ThemeToggle";
+import SyncStatusBadge from "../SyncStatusBadge";
 
 export default function MentorProfilePage({ viewMode = "all" }) {
     const {
@@ -18,11 +20,13 @@ export default function MentorProfilePage({ viewMode = "all" }) {
         isMentorLoading,
         staffBranches,
         isSuperAdmin,
+        isOwnProfile,
         canEditMentor,
         handleUpdate,
         handleDelete,
         handleRemoveFromBranch,
         handleRemoveBranchAccess,
+        LogOut,
         permMutation,
         navigate,
         queryClient,
@@ -33,8 +37,24 @@ export default function MentorProfilePage({ viewMode = "all" }) {
 
     if (isMentorLoading || !mentor.id) {
         return (
-            <div className="flex items-center justify-center min-h-[400px]">
-                <Loader2 size={32} className="text-[var(--gold)] animate-spin" />
+            <div className="flex flex-col items-center justify-center min-h-[400px] gap-4 px-4">
+                {isMentorLoading ? (
+                    <Loader2 size={32} className="text-[var(--gold)] animate-spin" />
+                ) : (
+                    <>
+                        <p className="text-xs font-bold text-[var(--text-muted)]">Profil ma'lumotlari yuklanmadi</p>
+                        {isOwnProfile && (
+                            <button
+                                type="button"
+                                onClick={LogOut}
+                                className="flex items-center gap-2 px-4 py-2.5 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-xl text-[11px] font-black uppercase tracking-widest border border-red-500/20 transition-all"
+                            >
+                                <LogOutIcon size={15} />
+                                <span>Tizimdan chiqish</span>
+                            </button>
+                        )}
+                    </>
+                )}
             </div>
         );
     }
@@ -43,55 +63,73 @@ export default function MentorProfilePage({ viewMode = "all" }) {
     const userRole = (userData.role || user_info?.role || "").toLowerCase();
 
     return (
-        <div className="w-full min-h-screen relative pb-20 animate-lux-fade font-sans selection:bg-[var(--gold)]/20 text-[var(--text-primary)]">
+        <div className="w-full min-h-screen relative pb-24 md:pb-10 animate-lux-fade font-sans selection:bg-[var(--gold)]/20 text-[var(--text-primary)] overflow-x-clip">
             {/* Atmosphere & Background */}
             <div className="fixed inset-0 pointer-events-none -z-10 bg-[var(--bg-void)]">
                 <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-[var(--gold)]/5 rounded-full blur-[100px] opacity-60" />
                 <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-indigo-500/5 rounded-full blur-[100px] opacity-40" />
             </div>
 
-            {/* Header (Back, Name, Date, Delete) */}
-            <div className="px-4 py-3 md:px-8 border-b border-[var(--border-glass)] flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                    {user_info.role !== "mentor" && (
-                        <button onClick={() => navigate(-1)} className="p-2 rounded-full hover:bg-[var(--bg-panel)] transition-colors border border-[var(--border-glass)]">
+            {/* Header (Back, Name, Date, Delete / Log Out) */}
+            <div className="sticky top-0 z-30 bg-[var(--bg-void)]/90 backdrop-blur-md px-3 py-3 sm:px-6 md:px-8 border-b border-[var(--border-glass)] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                    {userRole !== "mentor" && (
+                        <button onClick={() => navigate(-1)} className="p-2 rounded-full hover:bg-[var(--bg-panel)] transition-colors border border-[var(--border-glass)] shrink-0">
                             <ChevronRight size={18} className="rotate-180" />
                         </button>
                     )}
-                    <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full overflow-hidden bg-[var(--bg-panel)] flex items-center justify-center border border-[var(--border-glass)]">
-                            {mentor.image ? <img src={mentor.image} className="w-full h-full object-cover" /> : <span className="text-xs font-black uppercase" style={{ color: mentorColor }}>{mentor.first_name?.[0]}{mentor.last_name?.[0]}</span>}
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-full overflow-hidden bg-[var(--bg-panel)] flex items-center justify-center border border-[var(--border-glass)] shrink-0">
+                            {mentor.image ? <img src={mentor.image} alt="" className="w-full h-full object-cover" /> : <span className="text-xs font-black uppercase" style={{ color: mentorColor }}>{mentor.first_name?.[0]}{mentor.last_name?.[0]}</span>}
                         </div>
-                        <span className="text-sm font-black capitalize tracking-wide">{mentor.first_name} {mentor.last_name}</span>
+                        <div className="min-w-0">
+                            <span className="block text-sm font-black capitalize tracking-wide truncate">
+                                {mentor.first_name} {mentor.last_name}
+                            </span>
+                            <span className="block sm:hidden text-[9px] text-[var(--text-muted)] font-bold tracking-wider">
+                                ID: #{mentor.id?.toString().padStart(4, '0')}
+                            </span>
+                        </div>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-4">
-                    <span className="hidden md:block text-[10px] text-[var(--text-muted)] font-black tracking-widest">
+                <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <span className="hidden sm:block text-[10px] text-[var(--text-muted)] font-black tracking-widest">
                         ID Raqami: #{mentor.id?.toString().padStart(4, '0')}
                     </span>
                     {isSuperAdmin && (
                         <button
                             onClick={handleDelete}
-                            className="flex items-center gap-2 px-4 py-2 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-lg text-[10px] font-black uppercase tracking-widest border border-red-500/20 transition-all"
+                            className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-widest border border-red-500/20 transition-all active:scale-95"
                         >
-                            <Trash2 size={14} /> O'chirish
+                            <Trash2 size={14} />
+                            <span className="hidden sm:inline">O'chirish</span>
+                        </button>
+                    )}
+                    {isOwnProfile && (
+                        <button
+                            onClick={LogOut}
+                            className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-widest border border-red-500/20 transition-all shadow-sm active:scale-95"
+                            title="Tizimdan chiqish"
+                        >
+                            <LogOutIcon size={14} />
+                            <span>Chiqish</span>
                         </button>
                     )}
                 </div>
             </div>
 
             {/* Main Content */}
-            <div className="max-w-[1400px] mx-auto px-4 md:px-8 pt-8 pb-16">
+            <div className="max-w-[1400px] mx-auto px-2 sm:px-6 md:px-8 pt-5 sm:pt-8 pb-10">
                 {viewMode === "groups" ? (
                     // Groups View Mode
-                    <div className="space-y-10">
-                        <div className="flex items-center justify-between px-2">
+                    <div className="space-y-6 sm:space-y-10">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-1">
                             <div>
                                 <h2 className="text-xl font-bold text-[var(--text-primary)] capitalize tracking-tight">Guruhlar</h2>
                                 <p className="text-[10px] text-[var(--gold)] font-black capitalize tracking-[0.3em] mt-1">Ishchi maydoni taqsimoti</p>
                             </div>
-                            <div className="flex items-center gap-6 px-6 py-3 bg-[var(--gold-dim)] rounded-2xl border border-[var(--gold)]/10 shadow-inner">
+                            <div className="flex items-center justify-around sm:justify-start gap-6 px-5 py-3 bg-[var(--gold-dim)] rounded-2xl border border-[var(--gold)]/10 shadow-inner">
                                 <div className="text-center">
                                     <p className="text-sm font-black text-[var(--text-primary)]">{mentorsGroup.length}</p>
                                     <p className="text-[7px] font-black text-[var(--gold)] capitalize tracking-widest">Faol guruhlar</p>
@@ -109,7 +147,7 @@ export default function MentorProfilePage({ viewMode = "all" }) {
                     </div>
                 ) : (
                     // 3-Column Profile Layout
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
 
                         {/* Column 1: Profile Image & Details (Left) */}
                         <div className="lg:col-span-4 flex flex-col space-y-8">
@@ -142,6 +180,25 @@ export default function MentorProfilePage({ viewMode = "all" }) {
                                         <Camera size={14} /> Tahrirlash rejimi
                                     </button>
                                 )}
+
+                                {isOwnProfile && (
+                                    <div className="w-full bg-[var(--bg-panel)] border border-[var(--border-glass)] rounded-2xl p-3.5 space-y-3 lg:hidden">
+                                        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-glass)]">
+                                            <div className="flex-1 min-w-0">
+                                                <SyncStatusBadge />
+                                            </div>
+                                            <ThemeToggle />
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={LogOut}
+                                            className="w-full flex items-center justify-center gap-2.5 py-3 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white border border-red-500/20 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all active:scale-95"
+                                        >
+                                            <LogOutIcon size={16} />
+                                            <span>Tizimdan chiqish</span>
+                                        </button>
+                                    </div>
+                                )}
                             </div>
 
                             {/* Employee Details Section Moved to Left */}
@@ -159,7 +216,7 @@ export default function MentorProfilePage({ viewMode = "all" }) {
                                                 onChange={e => dispatch({ type: 'UPDATE_EDIT_FIELD', payload: { username: e.target.value } })}
                                                 readOnly={!isEditing}
                                             />
-                                            <button className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--gold)] transition-colors" onClick={() => navigator.clipboard.writeText(mentor.username)}><Copy size={14} /></button>
+                                            <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--gold)] transition-colors" onClick={() => { navigator.clipboard.writeText(mentor.username || ''); toast.success("Username nusxalandi"); }}><Copy size={14} /></button>
                                         </div>
                                     </div>
                                     <div className="space-y-1.5">
@@ -213,8 +270,8 @@ export default function MentorProfilePage({ viewMode = "all" }) {
                         </div>
 
                         {/* Column 2: Role & Teams (Middle) */}
-                        <div className="lg:col-span-4 flex flex-col space-y-8">
-                            <div className="grid grid-cols-2 gap-4">
+                        <div className="lg:col-span-4 flex flex-col space-y-6 sm:space-y-8">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div className="space-y-1.5">
                                     <label className="text-[9px] font-bold text-[var(--text-muted)] ml-1">Ism</label>
                                     <input
@@ -327,48 +384,64 @@ export default function MentorProfilePage({ viewMode = "all" }) {
                                 {((mentor.accessible_branches && mentor.accessible_branches.length > 0) || staffBranches.length > 0) && (
                                     <div className="grid gap-3 pt-2">
                                         {(mentor.accessible_branches || []).map((item) => (
-                                            <div key={item.id} className="w-full bg-[var(--bg-panel)] border border-[var(--border-glass)] rounded-2xl p-4 flex items-center justify-between group">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="w-8 h-8 rounded-lg bg-[var(--bg-void)] text-blue-400 flex items-center justify-center border border-[var(--border-glass)]">
+                                            <div key={item.id || item.branch_id} className="w-full bg-[var(--bg-panel)] border border-[var(--border-glass)] rounded-2xl p-4 flex items-center justify-between gap-2 group min-w-0">
+                                                <div className="flex items-center gap-3 min-w-0 flex-1">
+                                                    <div className="w-8 h-8 rounded-lg bg-[var(--bg-void)] text-blue-400 flex items-center justify-center border border-[var(--border-glass)] shrink-0">
                                                         <Activity size={14} />
                                                     </div>
-                                                    <span className="text-xs font-bold text-[var(--text-primary)] capitalize">{item.branch_name}</span>
+                                                    <span className="text-xs font-bold text-[var(--text-primary)] capitalize truncate">{item.branch_name}</span>
                                                 </div>
                                                 {canEditMentor ? (
                                                     <button
                                                         onClick={(e) => { e.stopPropagation(); handleRemoveBranchAccess(item.branch_id || item.id, item.branch_name); }}
-                                                        className="p-2 rounded-lg text-red-500 hover:bg-red-500 hover:text-white border border-transparent hover:border-red-500/20 transition-all opacity-0 group-hover:opacity-100"
+                                                        className="p-2 rounded-lg text-red-500 hover:bg-red-500 hover:text-white border border-transparent hover:border-red-500/20 transition-all opacity-100 lg:opacity-0 lg:group-hover:opacity-100 shrink-0"
                                                     >
                                                         <UserMinus size={14} />
                                                     </button>
                                                 ) : (
-                                                    <ChevronRight size={14} className="text-[var(--text-muted)] opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                    <ChevronRight size={14} className="text-[var(--text-muted)] opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity shrink-0" />
                                                 )}
                                             </div>
                                         ))}
                                         {(!mentor.accessible_branches || mentor.accessible_branches.length === 0) && staffBranches.map((item) => (
-                                            <div key={item.id} className="w-full bg-[var(--bg-panel)] border border-[var(--border-glass)] rounded-2xl p-4 flex items-center justify-between group">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="w-8 h-8 rounded-lg bg-[var(--bg-void)] text-blue-400 flex items-center justify-center border border-[var(--border-glass)]">
+                                            <div key={item.id} className="w-full bg-[var(--bg-panel)] border border-[var(--border-glass)] rounded-2xl p-4 flex items-center justify-between gap-2 group min-w-0">
+                                                <div className="flex items-center gap-3 min-w-0 flex-1">
+                                                    <div className="w-8 h-8 rounded-lg bg-[var(--bg-void)] text-blue-400 flex items-center justify-center border border-[var(--border-glass)] shrink-0">
                                                         <Activity size={14} />
                                                     </div>
-                                                    <span className="text-xs font-bold text-[var(--text-primary)] capitalize">{item.branch?.name}</span>
+                                                    <span className="text-xs font-bold text-[var(--text-primary)] capitalize truncate">{item.branch?.name}</span>
                                                 </div>
                                                 {canEditMentor ? (
                                                     <button
                                                         onClick={(e) => { e.stopPropagation(); handleRemoveBranchAccess(item.branch?.id || item.branch_id || item.id, item.branch?.name); }}
-                                                        className="p-2 rounded-lg text-red-500 hover:bg-red-500 hover:text-white border border-transparent hover:border-red-500/20 transition-all opacity-0 group-hover:opacity-100"
+                                                        className="p-2 rounded-lg text-red-500 hover:bg-red-500 hover:text-white border border-transparent hover:border-red-500/20 transition-all opacity-100 lg:opacity-0 lg:group-hover:opacity-100 shrink-0"
                                                     >
                                                         <UserMinus size={14} />
                                                     </button>
                                                 ) : (
-                                                    <ChevronRight size={14} className="text-[var(--text-muted)] opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                    <ChevronRight size={14} className="text-[var(--text-muted)] opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity shrink-0" />
                                                 )}
                                             </div>
                                         ))}
                                     </div>
                                 )}
                             </div>
+
+                            {isOwnProfile && (
+                                <div className="hidden lg:block space-y-3 pt-2">
+                                    <h3 className="text-[10px] font-black text-[var(--text-muted)] uppercase tracking-widest">Tizim va Hisob</h3>
+                                    <div className="w-full bg-[var(--bg-panel)] border border-[var(--border-glass)] rounded-2xl p-4 space-y-3">
+                                        <button
+                                            type="button"
+                                            onClick={LogOut}
+                                            className="w-full flex items-center justify-center gap-2.5 py-3.5 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white border border-red-500/20 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all active:scale-95"
+                                        >
+                                            <LogOutIcon size={16} />
+                                            <span>Tizimdan chiqish</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     </div>
                 )}

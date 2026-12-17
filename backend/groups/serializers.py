@@ -314,14 +314,23 @@ class StudentSerializer(StudentSnapshotMixin, serializers.ModelSerializer):
 
         old_group = instance.group
         new_group = validated_data.get("group", old_group)
+        old_status = instance.status
+        old_custom_fee = instance.custom_fee
+        old_include = instance.include_in_mentor_salary
 
         with transaction.atomic():
             instance = super().update(instance, validated_data)
 
-            # Agar guruh yoki custom_fee o'zgargan bo'lsa, joriy oy to'lovini yangilash
-            # Eslatma: transfer-group action'i services.py orqali ishlaydi,
-            # bu yerda esa Profile edit dagi o'zgarishlarni ushlaymiz.
-            # Agar guruh, status yoki custom_fee o'zgargan bo'lsa, joriy oy to'lovlarini yangilash
+            # Agar guruh, status, custom_fee yoki mentor ulushi o'zgargan bo'lsa, joriy oy to'lovini yangilash
+            # Eslatma: notes/color kabi maydonlar patch qilinganda prorated to'lov summasi buzilmasligi kerak.
+            pricing_changed = (
+                new_group != old_group
+                or instance.status != old_status
+                or instance.custom_fee != old_custom_fee
+                or instance.include_in_mentor_salary != old_include
+            )
+            if not pricing_changed:
+                return instance
             today = timezone.now().date()
             month_start = today.replace(day=1)
 
@@ -1176,6 +1185,7 @@ class StudentGroupListSerializer(serializers.ModelSerializer):
     is_frozen = serializers.SerializerMethodField()
     frozen_at = serializers.SerializerMethodField()
     frozen_reason = serializers.SerializerMethodField()
+    lesson_note = serializers.SerializerMethodField()
 
     class Meta:
         model = Student
@@ -1188,6 +1198,8 @@ class StudentGroupListSerializer(serializers.ModelSerializer):
             "status",
             "telegram_id",
             "parent_telegram_id",
+            "notes",
+            "lesson_note",
             "current_payment_status",
             "current_payment_id",
             "joined_at",
@@ -1205,6 +1217,10 @@ class StudentGroupListSerializer(serializers.ModelSerializer):
         payment_map = self.context.get("payment_map", {})
         payment_info = payment_map.get(obj.id)
         return payment_info["id"] if payment_info else None
+
+    def get_lesson_note(self, obj) -> str:
+        note_map = self.context.get("lesson_note_map", {})
+        return note_map.get(obj.id, "")
 
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_joined_at(self, obj) -> str:

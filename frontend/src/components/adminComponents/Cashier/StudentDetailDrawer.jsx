@@ -10,6 +10,7 @@ import toast from 'react-hot-toast';
 import AmountInput from '../../Common/AmountInput';
 import PaymentVerificationBadge from './PaymentVerificationBadge';
 import PaymentCalculation from './PaymentCalculation';
+import { PaymentTypeChoiceModal } from '../../StudentComponents/Student/Modals/PaymentTypeChoiceModal';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { db, queueCashierPayment } from '../../../db/db';
@@ -35,6 +36,7 @@ export default function StudentDetailDrawer({
   const [receiptImage, setReceiptImage] = useState(null);
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showTypeChoice, setShowTypeChoice] = useState(false);
 
   const [cancelling, setCancelling] = useState(false);
 
@@ -198,26 +200,30 @@ export default function StudentDetailDrawer({
   };
 
   const handleGroupSelectForPayment = (grp) => {
+    setShowTypeChoice(false);
     setActivePaymentGroupId(grp.group_id);
     setPayAmount(String(grp.remaining_amount || grp.monthly_price || ''));
   };
 
-  // Submit Payment (Online + Offline-First)
-  const handlePaymentSubmit = async (e) => {
-    e.preventDefault();
-    if (isDiscountStudent) {
-      toast.error("Imtiyozli (grant) o'quvchidan kassada to'lov qabul qilinmaydi. To'lov davlat tomonidan qoplanadi.");
-      return;
-    }
-    const amountVal = parseFloat(payAmount);
+  const monthlyPriceNum = Math.floor(Number(activeGroup.monthly_price || activeGroup.expected_amount || 0));
+  const remainingDebtNum = Math.floor(
+    activeGroup.remaining_amount !== undefined && activeGroup.remaining_amount !== null
+      ? Number(activeGroup.remaining_amount)
+      : monthlyPriceNum
+  );
+  const expectedPayAmount = remainingDebtNum > 0 ? remainingDebtNum : monthlyPriceNum;
+
+  const executePayment = async ({ isPartial = false, isCustom = false, finalPayAmount }) => {
+    const amountVal = Math.floor(Number(finalPayAmount) || 0);
     if (isNaN(amountVal) || amountVal <= 0) {
       toast.error("To'lov summasi 0 dan katta bo'lishi kerak");
       return;
     }
 
     const effectiveBranchId = branchId || student.branch_id || activeGroup.branch_id;
-    const targetMonthlyPrice = Number(activeGroup.monthly_price || activeGroup.expected_amount || 0);
-    const isPayingFull = targetMonthlyPrice > 0 && amountVal >= targetMonthlyPrice;
+    const isFullSettle = !isPartial && !isCustom;
+    const isPartialContinuation = remainingDebtNum > 0 && monthlyPriceNum > 0 && remainingDebtNum < monthlyPriceNum;
+    const payFullMonthFlag = isFullSettle && !isPartialContinuation && monthlyPriceNum > 0 && amountVal >= monthlyPriceNum;
 
     const paymentPayload = {
       branch_id: effectiveBranchId,
@@ -228,11 +234,12 @@ export default function StudentDetailDrawer({
       amount: amountVal,
       payment_method: payMethod,
       method: payMethod,
-      pay_full_month: isPayingFull,
-      ignore_refund: isPayingFull,
-      is_full_amount: isPayingFull,
-      is_partial_payment: !isPayingFull,
-      is_receiptless: true,
+      pay_full_month: payFullMonthFlag,
+      ignore_refund: payFullMonthFlag || isCustom,
+      is_full_amount: isFullSettle,
+      is_partial_payment: isPartial,
+      is_custom_amount: isCustom,
+      is_receiptless: receiptImage ? false : isReceiptless,
       notes: notes.trim(),
     };
 
@@ -269,13 +276,11 @@ export default function StudentDetailDrawer({
       formData.append('payment_method', payMethod);
       formData.append('method', payMethod);
 
-      if (isPayingFull) {
-        formData.append('pay_full_month', 'true');
-        formData.append('ignore_refund', 'true');
-        formData.append('is_full_amount', 'true');
-      } else if (targetMonthlyPrice > 0 && amountVal < targetMonthlyPrice) {
-        formData.append('is_partial_payment', 'true');
-      }
+      formData.append('pay_full_month', payFullMonthFlag ? 'true' : 'false');
+      formData.append('ignore_refund', (payFullMonthFlag || isCustom) ? 'true' : 'false');
+      formData.append('is_full_amount', isFullSettle ? 'true' : 'false');
+      formData.append('is_partial_payment', isPartial ? 'true' : 'false');
+      formData.append('is_custom_amount', isCustom ? 'true' : 'false');
 
       const effectiveReceiptless = receiptImage ? false : isReceiptless;
       formData.append('is_receiptless', effectiveReceiptless ? 'true' : 'false');
@@ -312,6 +317,31 @@ export default function StudentDetailDrawer({
     }
   };
 
+  // Submit Payment (Online + Offline-First)
+  const handlePaymentSubmit = async (e) => {
+    e.preventDefault();
+    if (isDiscountStudent) {
+      toast.error("Imtiyozli (grant) o'quvchidan kassada to'lov qabul qilinmaydi. To'lov davlat tomonidan qoplanadi.");
+      return;
+    }
+    const amountVal = Math.floor(parseFloat(payAmount) || 0);
+    if (isNaN(amountVal) || amountVal <= 0) {
+      toast.error("To'lov summasi 0 dan katta bo'lishi kerak");
+      return;
+    }
+
+    if (expectedPayAmount > 0 && amountVal !== expectedPayAmount) {
+      setShowTypeChoice(true);
+      return;
+    }
+
+    await executePayment({
+      isPartial: false,
+      isCustom: Boolean(activeGroup.is_paid && remainingDebtNum <= 0),
+      finalPayAmount: amountVal,
+    });
+  };
+
   // Cancel Payment completely
   const handleCancelPayment = async () => {
     if (!activeGroup?.payment_id) {
@@ -339,6 +369,25 @@ export default function StudentDetailDrawer({
   };
 
   return createPortal(
+    <>
+    <PaymentTypeChoiceModal
+      isOpen={showTypeChoice}
+      onClose={() => setShowTypeChoice(false)}
+      enteredAmount={payAmount}
+      expectedAmount={expectedPayAmount}
+      onChooseFull={() => {
+        setShowTypeChoice(false);
+        executePayment({ isPartial: false, isCustom: false, finalPayAmount: expectedPayAmount });
+      }}
+      onChoosePartial={() => {
+        setShowTypeChoice(false);
+        executePayment({ isPartial: true, isCustom: false, finalPayAmount: payAmount });
+      }}
+      onChooseCustom={() => {
+        setShowTypeChoice(false);
+        executePayment({ isPartial: false, isCustom: true, finalPayAmount: payAmount });
+      }}
+    />
     <div
       className="fixed inset-0 z-[99999] overflow-hidden bg-black/75 backdrop-blur-sm flex justify-end animate-in fade-in duration-200"
       onClick={(e) => {
@@ -742,7 +791,8 @@ export default function StudentDetailDrawer({
           )}
         </div>
       </div>
-    </div>,
+    </div>
+    </>,
     document.body
   );
 }

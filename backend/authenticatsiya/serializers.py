@@ -23,8 +23,26 @@ class RegisterSerializer(serializers.ModelSerializer):
         )
         extra_kwargs = {
             "password": {"write_only": True, "required": False}, # Update uchun False
-            "username": {"required": True}
+            "username": {"required": True, "validators": []}
         }
+
+    def validate_username(self, value):
+        username = (value or '').strip()
+        if not username:
+            raise serializers.ValidationError("Username kiritilishi shart.")
+        if len(username) > 150:
+            raise serializers.ValidationError("Username 150 ta belgidan oshmasligi kerak.")
+        if any(ch.isspace() for ch in username):
+            raise serializers.ValidationError("Username ichida bo'sh joy bo'lmasligi kerak.")
+        if '<' in username or '>' in username or 'script' in username.lower():
+            raise serializers.ValidationError("Username xavfli belgilar o'z ichiga olmaydi.")
+
+        qs = UserModel.objects.filter(username__iexact=username)
+        if self.instance is not None:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("Bu username allaqachon mavjud. Boshqa username tanlang.")
+        return username
 
     def get_allowed_branch_ids(self, user):
         """User ruxsatga ega bo'lgan barcha filial IDlarini qaytaradi"""

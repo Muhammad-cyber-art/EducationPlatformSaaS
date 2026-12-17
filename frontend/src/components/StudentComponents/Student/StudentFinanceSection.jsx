@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
+import { Wallet, CreditCard } from "lucide-react";
 import StudentWalletTab from "./StudentWalletTab";
 import StudentHistorySection from "./StudentHistorySection";
 
 export default function StudentFinanceSection({
   studentData,
-  payments,
+  payments = [],
   extraTransactions,
   ledgerTransactions,
   transfers,
@@ -15,40 +16,59 @@ export default function StudentFinanceSection({
   studentStatus,
   dispatch,
   historyLoading = false,
-  paymentLoading = false,
   generatePaymentMutation,
 }) {
   const [activeTab, setActiveTab] = useState("history"); // 'wallet' or 'history'
 
+  const unpaidCount = useMemo(
+    () => (payments || []).filter((p) => !p.is_paid).length,
+    [payments]
+  );
+
   return (
     <div className="space-y-4">
       {/* TABS NAVIGATION */}
-      <div className="flex items-center gap-2 border-b border-[var(--border-glass)] pb-2 mb-4">
-        {/* Hamyon & Balans TAB */}
+      <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 p-1 rounded-2xl bg-[var(--bg-panel)] border border-[var(--border-glass)] shadow-sm">
         <button
-          className={`px-4 py-2 text-sm font-bold uppercase tracking-wider rounded-t-lg transition-all ${activeTab === "wallet"
-            ? "bg-[var(--gold)]/10 text-[var(--gold)] border-b-2 border-[var(--gold)]"
-            : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-void)]/30"
-            }`}
-          onClick={() => setActiveTab("wallet")}
+          type="button"
+          onClick={() => setActiveTab("history")}
+          className={`flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-black rounded-xl transition-all ${
+            activeTab === "history"
+              ? "bg-[var(--gold)] text-white shadow-md shadow-[var(--gold)]/20"
+              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-void)]/60"
+          }`}
         >
-          Hamyon & Balans
+          <CreditCard size={15} />
+          <span>To&apos;lov qilish</span>
+          {unpaidCount > 0 && (
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none ${
+                activeTab === "history"
+                  ? "bg-white/25 text-white"
+                  : "bg-rose-500/15 text-rose-500 border border-rose-500/30"
+              }`}
+            >
+              {unpaidCount}
+            </span>
+          )}
         </button>
 
         <button
-          className={`px-4 py-2 text-sm font-bold uppercase tracking-wider rounded-t-lg transition-all ${activeTab === "history"
-            ? "bg-[var(--gold)]/10 text-[var(--gold)] border-b-2 border-[var(--gold)]"
-            : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-void)]/30"
-            }`}
-          onClick={() => setActiveTab("history")}
+          type="button"
+          onClick={() => setActiveTab("wallet")}
+          className={`flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-black rounded-xl transition-all ${
+            activeTab === "wallet"
+              ? "bg-[var(--gold)] text-white shadow-md shadow-[var(--gold)]/20"
+              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-void)]/60"
+          }`}
         >
-          To'lov qilish
+          <Wallet size={15} />
+          <span>Hamyon &amp; Balans</span>
         </button>
       </div>
 
       {/* TABS CONTENT */}
-      <div className="pt-2 animate-in fade-in duration-300">
-        {/* Hamyon Tab UI */}
+      <div className="animate-in fade-in duration-300">
         {activeTab === "wallet" && (
           <StudentWalletTab
             studentData={studentData}

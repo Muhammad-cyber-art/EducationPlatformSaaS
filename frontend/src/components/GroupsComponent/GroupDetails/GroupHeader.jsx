@@ -122,7 +122,7 @@ const GroupHeader = ({
 
   return (
     <>
-      <div className="sticky top-0 z-40 bg-[var(--bg-void)]/95 backdrop-blur-md border-b border-[var(--border-glass)] -mt-3 sm:-mt-6 -mx-3 sm:-mx-6 px-3 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4 mb-4 sm:mb-6 shadow-sm">
+      <div className="sticky top-0 z-40 bg-[var(--bg-void)]/95 backdrop-blur-md border-b border-[var(--border-glass)] -mt-2.5 sm:-mt-6 -mx-2.5 sm:-mx-6 px-3 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4 mb-4 sm:mb-6 shadow-sm min-w-0">
         {/* Left Section: Back button + Title & Status */}
         <div className="flex items-center gap-2.5 sm:gap-4 min-w-0 flex-1">
           <GoBackButton />
@@ -164,12 +164,12 @@ const GroupHeader = ({
           </div>
           {!isEditing && (
             <>
-              {/* Desktop buttons (sm and up) */}
-              <div className="hidden sm:flex items-center gap-2 sm:gap-3">
+              {/* Desktop buttons (lg and up) */}
+              <div className="hidden lg:flex items-center gap-2 sm:gap-3">
                 {canAddStudent && (
                   <button
                     onClick={() => navigate(`add_student/?branch=${branchID}`)}
-                    className="flex items-center justify-center gap-2 h-10 px-5 bg-[var(--gold)] text-white rounded-xl font-bold text-[10px] capitalize tracking-wider transition-opacity hover:opacity-90 active:scale-95 disabled:opacity-50 shadow-md"
+                    className="flex items-center justify-center gap-2 h-10 px-4 xl:px-5 bg-[var(--gold)] text-white rounded-xl font-bold text-[10px] capitalize tracking-wider transition-opacity hover:opacity-90 active:scale-95 disabled:opacity-50 shadow-md whitespace-nowrap"
                     title="O'quvchi qo'shish"
                   >
                     <UserPlus size={16} />
@@ -179,44 +179,46 @@ const GroupHeader = ({
                 {canSendMessage && (
                   <button
                     onClick={() => uiDispatch({ type: "SET_FIELD", field: "isMessageModalOpen", value: true })}
-                    className="w-10 h-10 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-glass)] text-[var(--gold)] hover:border-[var(--gold)]/40 transition-all shadow-md flex items-center justify-center active:scale-95"
+                    className="w-10 h-10 !p-0 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-glass)] text-[var(--gold)] hover:border-[var(--gold)]/40 transition-all shadow-md flex items-center justify-center active:scale-95 shrink-0"
                     title="Xabar yuborish"
                   >
-                    <Send size={18} />
+                    <Send size={18} className="w-[18px] h-[18px] shrink-0" />
                   </button>
                 )}
                 {(canEditGroup || canDeleteGroup || canAddMentor || canTransferGroup || canSeeHomework) && (
                   <button
                     ref={desktopMenuButtonRef}
                     onClick={(e) => { e.stopPropagation(); uiDispatch({ type: "SET_FIELD", field: "showMenu", value: !showMenu }); }}
-                    className="w-10 h-10 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-glass)] text-[var(--text-secondary)] hover:text-[var(--gold)] transition-all shadow-md outline-none flex items-center justify-center focus:ring-1 focus:ring-[var(--gold)]/20 active:scale-95"
+                    className="w-10 h-10 !p-0 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-glass)] text-[var(--text-secondary)] hover:text-[var(--gold)] transition-all shadow-md outline-none flex items-center justify-center focus:ring-1 focus:ring-[var(--gold)]/20 active:scale-95 shrink-0"
                     title="Boshqa amallar"
                   >
-                    <MoreVertical size={18} />
+                    <MoreVertical size={18} className="w-[18px] h-[18px] shrink-0" />
                   </button>
                 )}
               </div>
 
-              {/* Mobile buttons (under sm) */}
-              <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+              {/* Mobile & Tablet buttons (under lg) */}
+              <div className="flex lg:hidden items-center gap-1.5 shrink-0">
                 {canAddStudent && (
                   <button
+                    type="button"
                     onClick={() => navigate(`add_student/?branch=${branchID}`)}
-                    className="flex items-center justify-center w-9 h-9 bg-[var(--gold)] text-white rounded-xl font-bold text-[10px] transition-transform active:scale-95 shadow-md shrink-0"
+                    className="flex items-center justify-center w-9 h-9 !p-0 bg-[var(--gold)] text-white rounded-xl font-bold text-[10px] transition-transform active:scale-95 shadow-md shrink-0"
                     title="O'quvchi qo'shish"
                   >
-                    <UserPlus size={16} />
+                    <UserPlus size={18} className="w-[18px] h-[18px] shrink-0" />
                   </button>
                 )}
 
                 {(canSendMessage || canEditGroup || canDeleteGroup || canAddMentor || canTransferGroup || canSeeHomework) && (
                   <button
+                    type="button"
                     ref={mobileMenuButtonRef}
                     onClick={(e) => { e.stopPropagation(); uiDispatch({ type: "SET_FIELD", field: "showMenu", value: !showMenu }); }}
-                    className="w-9 h-9 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-glass)] text-[var(--text-secondary)] hover:text-[var(--gold)] transition-all shadow-md outline-none flex items-center justify-center active:scale-95 shrink-0"
+                    className="w-9 h-9 !p-0 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-glass)] text-[var(--text-secondary)] hover:text-[var(--gold)] transition-all shadow-md outline-none flex items-center justify-center active:scale-95 shrink-0"
                     title="Boshqa amallar"
                   >
-                    <MoreVertical size={16} />
+                    <MoreVertical size={18} className="w-[18px] h-[18px] shrink-0" />
                   </button>
                 )}
               </div>
@@ -236,7 +238,7 @@ const GroupHeader = ({
           }}
         >
           {/* Desktop menu (without Send) */}
-          <div className="hidden sm:block">
+          <div className="hidden lg:block">
             {canEditGroup && (
               <button
                 onClick={() =>
@@ -285,8 +287,8 @@ const GroupHeader = ({
             )}
           </div>
 
-          {/* Mobile menu (with Send and Offline sync) */}
-          <div className="sm:hidden">
+          {/* Mobile & Tablet menu (with Send and Offline sync) */}
+          <div className="lg:hidden">
             {canSendMessage && (
               <button onClick={() => { uiDispatch({ type: "SET_FIELD", field: "isMessageModalOpen", value: true }); uiDispatch({ type: "SET_FIELD", field: "showMenu", value: false }); }} className="w-full flex items-center gap-3 px-4 py-3 hover:bg-[var(--gold-dim)] text-[var(--text-primary)] text-[10px] font-black capitalize tracking-widest rounded-xl transition-all">
                 <Send size={14} className="text-[var(--gold)]" /> Xabar yuborish

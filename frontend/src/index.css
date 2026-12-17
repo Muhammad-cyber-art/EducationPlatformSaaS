@@ -584,14 +584,14 @@ div[class*='hover:bg-[var(--gold)]']:not([class*='hover:bg-[var(--gold)]/']):hov
 @media (max-width: 480px) {
 
   .lux-card,
-  [class*='rounded-2xl'],
-  [class*='rounded-xl'] {
+  div[class*='rounded-2xl']:not([class*='p-']):not([class*='px-']),
+  div[class*='rounded-xl']:not([class*='p-']):not([class*='px-']) {
     padding: 12px;
     border-radius: 14px;
   }
 
-  button,
-  .lux-btn {
+  button:not([class*='w-7']):not([class*='w-8']):not([class*='w-9']):not([class*='w-10']):not([class*='w-11']):not([class*='w-12']):not([class*='p-0']):not([class*='!p-']):not([class*='!px-']):not([class*='!py-']),
+  .lux-btn:not([class*='p-0']):not([class*='!p-']):not([class*='!px-']):not([class*='!py-']) {
     padding: 8px 14px;
     font-size: 11px;
     border-radius: var(--btn-radius, 10px);
@@ -715,7 +715,7 @@ body {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 28px;
+  border-radius: inherit;
   padding: 1px;
   background: var(--border-highlight);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);

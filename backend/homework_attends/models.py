@@ -245,3 +245,49 @@ class AttendanceEditLog(models.Model):
 
     def __str__(self):
         return f"{self.attendance} | {self.changed_by} | {self.created_at}"
+
+
+class LessonNote(models.Model):
+    """Dars sanasi bo'yicha o'quvchi izohi (har bir guruh va sana uchun alohida)."""
+    student = models.ForeignKey(
+        "groups.Student",
+        on_delete=models.CASCADE,
+        related_name="lesson_notes",
+    )
+    group = models.ForeignKey(
+        "groups.Group",
+        on_delete=models.CASCADE,
+        related_name="lesson_notes",
+    )
+    date = models.DateField(db_index=True)
+    note = models.TextField(blank=True, default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_lesson_notes",
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="updated_lesson_notes",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-date", "-updated_at"]
+        verbose_name = "Dars izohi"
+        verbose_name_plural = "Dars izohlari"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["student", "group", "date"],
+                name="unique_student_group_date_lesson_note",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.student_id} | {self.group_id} | {self.date}: {self.note[:40]}"

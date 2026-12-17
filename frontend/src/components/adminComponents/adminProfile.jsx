@@ -2,16 +2,16 @@ import React, { useReducer, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Loader2, ShieldCheck, ChevronRight, CreditCard, User, Camera, Copy, Calendar, Building2, Phone, Eye, EyeOff, Save, Trash2 } from "lucide-react";
+import { Loader2, ChevronRight, CreditCard, Camera, Copy, Phone, Eye, EyeOff, Save, Trash2, LogOut as LogOutIcon } from "lucide-react";
 
 // Hooks
 import { useAdminProfile, PERMISSION_LABELS } from "./AdminProfile/useAdminProfile";
 import { useAdminActions } from "./AdminProfile/useAdminActions";
 
 // Components
-import AdminHeader from "./AdminProfile/AdminHeader";
 import AdminBranches from "./AdminProfile/AdminBranches";
 import AdminModals from "./AdminProfile/AdminModals";
+import SyncStatusBadge from "../SyncStatusBadge";
 
 const initialState = {
     isPermModalOpen: false, // We won't use this modal anymore for permissions, but kept for legacy/modals reducer
@@ -63,40 +63,53 @@ const AdminProfile = () => {
 
     const { isEditModalOpen, editForm, showPassword, permissions } = state;
     const adminColor = admin.color || '#b8860b';
+    const isOwnProfile = !admin_id || Number(admin?.id) === Number(user_info?.user_id);
 
     return (
-        <div className="w-full min-h-screen relative pb-20 animate-lux-fade font-sans selection:bg-[var(--gold)]/20 text-[var(--text-primary)]">
+        <div className="w-full min-h-screen relative pb-24 md:pb-20 animate-lux-fade font-sans selection:bg-[var(--gold)]/20 text-[var(--text-primary)]">
             {/* Atmosphere & Background */}
             <div className="fixed inset-0 pointer-events-none -z-10 bg-[var(--bg-void)]">
                 <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-[var(--gold)]/5 rounded-full blur-[100px] opacity-60" />
                 <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-indigo-500/5 rounded-full blur-[100px] opacity-40" />
             </div>
 
-            {/* Header (Back, Name, Date, Delete) */}
-            <div className="px-4 py-3 md:px-8 border-b border-[var(--border-glass)] flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-full hover:bg-[var(--bg-panel)] transition-colors border border-[var(--border-glass)]">
+            {/* Header (Back, Name, Date, Delete / Log Out) */}
+            <div className="sticky top-0 z-30 bg-[var(--bg-void)]/90 backdrop-blur-md px-3 py-3 sm:px-6 md:px-8 border-b border-[var(--border-glass)] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 sm:gap-4 min-w-0 flex-1">
+                    <button type="button" onClick={() => navigate(-1)} className="p-2 rounded-full hover:bg-[var(--bg-panel)] transition-colors border border-[var(--border-glass)] shrink-0">
                         <ChevronRight size={18} className="rotate-180" />
                     </button>
-                    <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full overflow-hidden bg-[var(--bg-panel)] flex items-center justify-center border border-[var(--border-glass)]">
-                            {admin.image ? <img src={admin.image} className="w-full h-full object-cover" /> : <span className="text-xs font-black uppercase" style={{color: adminColor}}>{admin.first_name?.[0]}{admin.last_name?.[0]}</span>}
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-full overflow-hidden bg-[var(--bg-panel)] flex items-center justify-center border border-[var(--border-glass)] shrink-0">
+                            {admin.image ? <img src={admin.image} alt="" className="w-full h-full object-cover" /> : <span className="text-xs font-black uppercase" style={{color: adminColor}}>{admin.first_name?.[0]}{admin.last_name?.[0]}</span>}
                         </div>
-                        <span className="text-sm font-black capitalize tracking-wide">{admin.first_name} {admin.last_name}</span>
+                        <span className="text-sm font-black capitalize tracking-wide truncate">{admin.first_name} {admin.last_name}</span>
                     </div>
                 </div>
                 
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                     <span className="hidden md:block text-[10px] text-[var(--text-muted)] font-black tracking-widest">
                         Qo'shilgan: {admin.date_joined ? new Date(admin.date_joined).toLocaleDateString() : '---'}
                     </span>
-                    {user_info?.role === 'super_admin' && (
+                    {user_info?.role === 'super_admin' && !isOwnProfile && (
                         <button 
+                            type="button"
                             onClick={() => archiveMutation.mutate()} 
                             disabled={archiveMutation.isPending}
-                            className="flex items-center gap-2 px-4 py-2 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-lg text-[10px] font-black uppercase tracking-widest border border-red-500/20 transition-all"
+                            className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-lg text-[10px] font-black uppercase tracking-widest border border-red-500/20 transition-all"
                         >
-                            <Trash2 size={14} /> O'chirish
+                            <Trash2 size={14} /> <span className="hidden sm:inline">O'chirish</span>
+                        </button>
+                    )}
+                    {isOwnProfile && (
+                        <button
+                            type="button"
+                            onClick={LogOut}
+                            className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-widest border border-red-500/20 transition-all shadow-sm active:scale-95"
+                            title="Tizimdan chiqish"
+                        >
+                            <LogOutIcon size={14} />
+                            <span>Chiqish</span>
                         </button>
                     )}
                 </div>
@@ -137,6 +150,23 @@ const AdminProfile = () => {
                                 >
                                     <Camera size={14} /> Tahrirlash rejimi
                                 </button>
+                            )}
+
+                            {isOwnProfile && (
+                                <div className="w-full bg-[var(--bg-panel)] border border-[var(--border-glass)] rounded-2xl p-3.5 space-y-3 lg:hidden">
+                                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-glass)] sm:hidden">
+                                        <span className="text-[10px] font-black text-[var(--text-muted)] uppercase tracking-widest">Sinxronizatsiya</span>
+                                        <SyncStatusBadge />
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={LogOut}
+                                        className="w-full flex items-center justify-center gap-2.5 py-3 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white border border-red-500/20 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all active:scale-95"
+                                    >
+                                        <LogOutIcon size={16} />
+                                        <span>Tizimdan chiqish</span>
+                                    </button>
+                                </div>
                             )}
                         </div>
 
@@ -328,6 +358,20 @@ const AdminProfile = () => {
                             </div>
                             <AdminBranches admin={admin} staffBranches={staffBranches} removeBranchMutation={removeBranchMutation} />
                         </div>
+
+                        {isOwnProfile && (
+                            <div className="hidden lg:block space-y-3 pt-2">
+                                <h3 className="text-[10px] font-black text-[var(--text-muted)] uppercase tracking-widest">Hisob</h3>
+                                <button
+                                    type="button"
+                                    onClick={LogOut}
+                                    className="w-full flex items-center justify-center gap-2.5 py-3.5 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white border border-red-500/20 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all active:scale-95"
+                                >
+                                    <LogOutIcon size={16} />
+                                    <span>Tizimdan chiqish</span>
+                                </button>
+                            </div>
+                        )}
                     </div>
 
                 </div>

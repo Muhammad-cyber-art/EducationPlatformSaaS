@@ -93,3 +93,56 @@ export function isCurrentMonthPayment(paymentOrDateStr) {
     return false;
 }
 
+const UZ_MONTHS_LONG = [
+    "Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun",
+    "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr",
+];
+
+const UZ_MONTHS_SHORT = [
+    "YAN", "FEV", "MAR", "APR", "MAY", "IYUN",
+    "IYUL", "AVG", "SEN", "OKT", "NOY", "DEK",
+];
+
+function extractYearMonth(dateVal) {
+    if (!dateVal) return null;
+    if (typeof dateVal === "string") {
+        const m = dateVal.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/);
+        if (m) {
+            const year = parseInt(m[1], 10);
+            const month = parseInt(m[2], 10);
+            const day = m[3] ? parseInt(m[3], 10) : 1;
+            if (month >= 1 && month <= 12) return { year, month, day };
+        }
+    }
+    const dt = new Date(dateVal);
+    if (!Number.isNaN(dt.getTime())) {
+        return { year: dt.getFullYear(), month: dt.getMonth() + 1, day: dt.getDate() };
+    }
+    return null;
+}
+
+export function formatUzMonth(dateVal) {
+    const parsed = extractYearMonth(dateVal);
+    if (!parsed) return "-";
+    return `${UZ_MONTHS_LONG[parsed.month - 1]} ${parsed.year}`;
+}
+
+export function formatUzMonthShort(dateVal) {
+    const parsed = extractYearMonth(dateVal);
+    if (!parsed) return "--";
+    return UZ_MONTHS_SHORT[parsed.month - 1];
+}
+
+export function formatUzDate(dateVal) {
+    const parsed = extractYearMonth(dateVal);
+    if (!parsed) return "-";
+    const dd = String(parsed.day).padStart(2, "0");
+    const mm = String(parsed.month).padStart(2, "0");
+    return `${dd}.${mm}.${parsed.year}`;
+}
+
+export function formatUzs(val) {
+    const num = Math.floor(Number(val) || 0);
+    return `${num.toLocaleString()} UZS`;
+}
+

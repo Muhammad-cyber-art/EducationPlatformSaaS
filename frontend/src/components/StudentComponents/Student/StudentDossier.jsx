@@ -9,6 +9,23 @@ import {
   Save,
 } from "lucide-react";
 import { ProfileAttribute } from "./Helpers";
+import { formatPhoneForDisplayAndTel } from "../../../utils/phoneUtils";
+
+const renderCallablePhone = (rawPhone, fallbackText = "---") => {
+  const phoneInfo = formatPhoneForDisplayAndTel(rawPhone);
+  if (!phoneInfo.href) {
+    return rawPhone || fallbackText;
+  }
+  return (
+    <a
+      href={phoneInfo.href}
+      title={`Qo'ng'iroq qilish: ${phoneInfo.display}`}
+      className="inline-flex items-center gap-1 font-mono tracking-wide hover:underline active:scale-95 transition-transform"
+    >
+      {phoneInfo.display}
+    </a>
+  );
+};
 
 const StudentDossier = ({ studentData, canConfirmPayment, dispatch }) => {
   return (
@@ -24,7 +41,7 @@ const StudentDossier = ({ studentData, canConfirmPayment, dispatch }) => {
           <ProfileAttribute
             icon={<Phone size={14} />}
             label="Telefon"
-            value={studentData?.phone}
+            value={renderCallablePhone(studentData?.phone, "---")}
             colorClass="text-blue-400 bg-blue-400/10 border border-blue-400/20"
           />
           <ProfileAttribute
@@ -65,7 +82,7 @@ const StudentDossier = ({ studentData, canConfirmPayment, dispatch }) => {
           <ProfileAttribute
             icon={<Phone size={14} />}
             label="Telefon"
-            value={studentData?.parent_phone || "N/A"}
+            value={renderCallablePhone(studentData?.parent_phone, "N/A")}
             colorClass="text-[var(--gold)] bg-[var(--gold)]/10 border border-[var(--gold)]/20"
           />
           {studentData?.parent_telegram_id ? (

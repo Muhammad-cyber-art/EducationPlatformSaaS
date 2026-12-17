@@ -2,7 +2,7 @@ from django.db import transaction, models
 from django.utils import timezone
 from datetime import date, timedelta
 from calendar import monthrange
-from .models import Attendance, Homework, HomeworkSubmission, MockTest, MockTestResult
+from .models import Attendance, Homework, HomeworkSubmission, LessonNote, MockTest, MockTestResult
 from groups.models import Group, Student
 
 
@@ -757,6 +757,24 @@ def compute_student_monthly_attendance(
             att_by_date[att_date_str] = []
         att_by_date[att_date_str].append(att)
 
+    notes_qs = LessonNote.objects.filter(
+        student=student,
+        date__year=year,
+        date__month=month,
+    ).select_related('group', 'updated_by')
+    if req_group_id:
+        notes_qs = notes_qs.filter(group_id=req_group_id)
+    elif active_gids:
+        notes_qs = notes_qs.filter(group_id__in=active_gids)
+
+    notes_by_date = {}
+    for note_row in notes_qs:
+        note_text = (note_row.note or "").strip()
+        if not note_text:
+            continue
+        note_date_str = str(note_row.date)
+        notes_by_date.setdefault(note_date_str, []).append(note_row)
+
     # Oydagi barcha kunlar bo'yicha matritsani qurish
     _, last_day_num = monthrange(year, month)
     days_data = []
@@ -837,6 +855,20 @@ def compute_student_monthly_attendance(
         elif status_str == "absent":
             is_present_val = False
 
+        day_notes_payload = [
+            {
+                "group_id": n.group_id,
+                "group_name": n.group.name if n.group else "",
+                "note": n.note,
+                "updated_by": (
+                    f"{n.updated_by.first_name} {n.updated_by.last_name}".strip()
+                    or n.updated_by.username
+                ) if n.updated_by else "",
+                "updated_at": n.updated_at.isoformat() if n.updated_at else None,
+            }
+            for n in notes_by_date.get(curr_date_str, [])
+        ]
+
         days_data.append({
             "date": curr_date_str,
             "day": day_num,
@@ -846,7 +878,9 @@ def compute_student_monthly_attendance(
             "is_present": is_present_val,
             "groups": lesson_groups_names,
             "group_ids": day_group_ids,
-            "is_today": is_today
+            "is_today": is_today,
+            "note": "\n".join(item["note"] for item in day_notes_payload),
+            "notes": day_notes_payload,
         })
 
     if total_passed > 0:

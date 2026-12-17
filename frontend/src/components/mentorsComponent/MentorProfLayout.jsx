@@ -8,9 +8,9 @@ export default function MentorProfileLayout() {
  {/* Desktop Sidebar (Left) */}
  <MentorSidebar />
 
- <div className="flex-1 flex flex-col min-w-0 relative">
+ <div className="flex-1 flex flex-col min-w-0 relative overflow-x-clip">
  {/* Scrollable Content Area */}
- <div className="flex-1 overflow-y-auto p-4 md:p-8 pb-20 md:pb-0 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10 hover:scrollbar-thumb-white/20">
+ <div className="flex-1 overflow-y-auto overflow-x-clip p-2.5 sm:p-4 md:p-8 pb-24 md:pb-6 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10 hover:scrollbar-thumb-white/20">
  <Outlet />
  </div>
  </div>

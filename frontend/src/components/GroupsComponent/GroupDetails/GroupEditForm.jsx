@@ -179,16 +179,16 @@ const GroupEditForm = ({
           />
         </div>
 
-        <div className="mt-12 pt-8 border-t border-[var(--border-glass)] flex items-center justify-end gap-4">
+        <div className="mt-8 sm:mt-12 pt-6 sm:pt-8 border-t border-[var(--border-glass)] flex flex-col-reverse sm:flex-row items-stretch sm:items-center sm:justify-end gap-3 sm:gap-4">
           <button
             onClick={() => uiDispatch({ type: "SET_FIELD", field: "isEditing", value: false })}
-            className="px-8 py-3.5 rounded-xl border border-[var(--border-glass)] text-[10px] font-black capitalize tracking-widest hover:bg-white/5 transition-all text-[var(--text-secondary)]"
+            className="w-full sm:w-auto px-6 sm:px-8 py-3.5 rounded-xl border border-[var(--border-glass)] text-[10px] font-black capitalize tracking-widest hover:bg-white/5 transition-all text-[var(--text-secondary)]"
           >
             Bekor qilish
           </button>
           <button
             onClick={handleUpdate}
-            className="px-12 py-3.5 bg-[var(--gold)] text-white rounded-xl text-[10px] font-black capitalize tracking-widest shadow-lg transition-opacity hover:opacity-90 active:scale-95"
+            className="w-full sm:w-auto px-8 sm:px-12 py-3.5 bg-[var(--gold)] text-white rounded-xl text-[10px] font-black capitalize tracking-widest shadow-lg transition-opacity hover:opacity-90 active:scale-95"
           >
             Saqlash
           </button>

@@ -4,14 +4,15 @@ import { useQuery } from "@tanstack/react-query";
 import api from "../../tokenUpdater/updater";
 import toast from "react-hot-toast";
 import GoBackButton from "../sendback";
-import { AlertCircle, Loader2, Building2, User, Hash, Phone, Book, Key, UserPlus, Eye, EyeOff } from "lucide-react";
+import { AlertCircle, Loader2, Building2, User, Hash, Phone, Book, Key, UserPlus, Eye, EyeOff, CheckCircle2 } from "lucide-react";
 import { useCurrentBranch } from "../Authorized/useBranchId";
 import { get_user_info } from "../Authorized/getRole";
+import { useUsernameAvailability } from "./useUsernameAvailability";
 
 export default function MentorRegister() {
     const navigate = useNavigate();
     const { currentBranchId, currentBranchName, isLoading: branchLoading } = useCurrentBranch();
-    const { branchId } = useOutletContext()
+    const { branchId } = useOutletContext() || {};
     const [form, setForm] = useState({
         username: "",
         first_name: "",
@@ -24,8 +25,9 @@ export default function MentorRegister() {
     });
     const user_info = get_user_info()
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
+    const [usernameSubmitError, setUsernameSubmitError] = useState("");
     const [showPassword, setShowPassword] = useState(false);
+    const usernameCheck = useUsernameAvailability(form.username);
 
     const { data: userData = {} } = useQuery({
         queryKey: ['user-me'],
@@ -45,6 +47,9 @@ export default function MentorRegister() {
 
 
     function handleChange(e) {
+        if (e.target.name === "username") {
+            setUsernameSubmitError("");
+        }
         setForm({
             ...form,
             [e.target.name]: e.target.value,
@@ -53,27 +58,37 @@ export default function MentorRegister() {
 
     async function handleSubmit(e) {
         e.preventDefault();
+        if (usernameCheck.status === "taken") {
+            toast.error("Bu username allaqachon mavjud. Boshqa username tanlang.");
+            return;
+        }
+        if (usernameCheck.status === "invalid") {
+            toast.error(usernameCheck.message);
+            return;
+        }
         setLoading(true);
-        setError("");
+        setUsernameSubmitError("");
 
         const payload = user_info.role === 'super_admin'
-            ? { ...form, branch_id: branchId }
-            : { ...form, branch_id: currentBranchId };
+            ? { ...form, username: (form.username || "").trim(), branch_id: branchId }
+            : { ...form, username: (form.username || "").trim(), branch_id: currentBranchId };
 
         try {
-            const res = await api.post("/register/users/", payload);
+            await api.post("/register/users/", payload);
             toast.success("Yangi Mentor muvaffaqiyatli qo'shildi");
             navigate(-1);
         } catch (err) {
             console.error("Xatolik tafsiloti:", err.response?.data);
             const backendError = err.response?.data;
-            
+
             if (backendError && typeof backendError === 'object' && !Array.isArray(backendError)) {
+                const usernameErr = Array.isArray(backendError.username) ? backendError.username[0] : backendError.username;
+                if (usernameErr) setUsernameSubmitError(usernameErr);
+
                 Object.entries(backendError).forEach(([key, value]) => {
                     const errMsg = Array.isArray(value) ? value[0] : value;
-                    // Format error key slightly better if needed, but direct key is fine too
                     const formattedKey = key.replace('_', ' ').toUpperCase();
-                    toast.error(`${formattedKey}: ${errMsg}`);
+                    toast.error(key === 'username' ? errMsg : `${formattedKey}: ${errMsg}`);
                 });
             } else {
                 toast.error("Mentor qo'shishda xatolik yuz berdi.");
@@ -144,10 +159,40 @@ export default function MentorRegister() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                                 <div className="space-y-1.5 focus-within:translate-x-1 transition-transform duration-300">
                                     <label className="text-[10px] font-black text-[var(--text-secondary)] capitalize tracking-widest ml-1 opacity-60">Username (Login)</label>
-                                    <div className="lux-input-group">
+                                    <div className={`lux-input-group relative ${
+                                        usernameSubmitError || usernameCheck.status === "taken" || usernameCheck.status === "invalid"
+                                            ? "!border-red-500/60"
+                                            : usernameCheck.status === "available"
+                                                ? "!border-emerald-500/50"
+                                                : ""
+                                    }`}>
                                         <Hash size={16} />
-                                        <input onChange={handleChange} name="username" type="text" placeholder="ali_mentor" className="lux-input !bg-transparent" required />
+                                        <input
+                                            onChange={handleChange}
+                                            value={form.username}
+                                            name="username"
+                                            type="text"
+                                            placeholder="ali_mentor"
+                                            className="lux-input !bg-transparent !pr-8"
+                                            required
+                                        />
+                                        <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                                            {usernameCheck.status === "checking" && <Loader2 size={15} className="animate-spin text-[var(--gold)]" />}
+                                            {usernameCheck.status === "available" && !usernameSubmitError && <CheckCircle2 size={15} className="text-emerald-500" />}
+                                            {(usernameSubmitError || usernameCheck.status === "taken" || usernameCheck.status === "invalid") && <AlertCircle size={15} className="text-red-500" />}
+                                        </div>
                                     </div>
+                                    {(usernameSubmitError || usernameCheck.message) && (
+                                        <p className={`text-[11px] font-bold ml-1 ${
+                                            usernameSubmitError || usernameCheck.status === "taken" || usernameCheck.status === "invalid"
+                                                ? "text-red-400"
+                                                : usernameCheck.status === "available"
+                                                    ? "text-emerald-400"
+                                                    : "text-[var(--text-muted)]"
+                                        }`}>
+                                            {usernameSubmitError || usernameCheck.message}
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="space-y-1.5 focus-within:translate-x-1 transition-transform duration-300">
                                     <label className="text-[10px] font-black text-[var(--text-secondary)] capitalize tracking-widest ml-1 opacity-60">Telefon raqami</label>
@@ -202,7 +247,7 @@ export default function MentorRegister() {
 
                         <button
                             type="submit"
-                            disabled={loading || branchLoading}
+                            disabled={loading || branchLoading || usernameCheck.status === "taken" || usernameCheck.status === "invalid"}
                             className="w-full py-4 bg-[var(--gold)] hover:bg-[var(--gold)]/90 disabled:opacity-50 disabled:cursor-not-allowed text-white text-[11px] font-black capitalize tracking-[0.2em] rounded-[1.5rem] transition-all shadow-xl shadow-[var(--gold)]/20 flex items-center justify-center gap-3 mt-6 active:scale-95"
                         >
                             {loading ? <Loader2 className="animate-spin" size={18} /> : (

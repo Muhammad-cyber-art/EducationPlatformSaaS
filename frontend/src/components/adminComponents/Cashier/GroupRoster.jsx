@@ -3,13 +3,19 @@ import PaymentVerificationBadge from './PaymentVerificationBadge';
 import {
   CreditCard, RotateCcw, Eye, Search, CheckCircle2,
   AlertCircle, Clock, Phone, BookOpen, Layers, Users,
-  Sparkles, Filter, AlertTriangle, Award, Calculator
+  Sparkles, Filter, AlertTriangle, Award, Calculator,
+  ArrowLeft, X
 } from 'lucide-react';
 
 export default function GroupRoster({
   activeTab,
   selectedGroup,
   debtors = [],
+  isSearchMode = false,
+  searchResults = [],
+  globalSearchQuery = '',
+  onClearGlobalSearch,
+  onBackToGroups,
   onOpenPayment,
   onOpenDetails,
   onOpenRefund,
@@ -18,17 +24,20 @@ export default function GroupRoster({
   const [filterMode, setFilterMode] = useState('all'); // all, unpaid, paid
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Depending on activeTab, we either render selectedGroup.students or debtors
-  const isDebtorsTab = activeTab === 'debtors';
+  // Depending on mode, render search results, debtors, or selectedGroup.students
+  const isDebtorsTab = !isSearchMode && activeTab === 'debtors';
 
   const rawList = useMemo(() => {
+    if (isSearchMode) {
+      return searchResults || [];
+    }
     if (isDebtorsTab) {
       return (debtors || []).filter(s => s.status !== 'discount');
     }
     return selectedGroup?.students || [];
-  }, [isDebtorsTab, debtors, selectedGroup]);
+  }, [isSearchMode, searchResults, isDebtorsTab, debtors, selectedGroup]);
 
-  // Filtered by status and search
+  // Filtered by status and inner search
   const filteredStudents = useMemo(() => {
     let list = rawList;
 
@@ -38,7 +47,7 @@ export default function GroupRoster({
       list = list.filter(s => s.is_paid || s.status === 'discount');
     }
 
-    if (searchQuery.trim()) {
+    if (!isSearchMode && searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       list = list.filter(s =>
         (s.student_name && s.student_name.toLowerCase().includes(q)) ||
@@ -48,10 +57,10 @@ export default function GroupRoster({
     }
 
     return list;
-  }, [rawList, isDebtorsTab, filterMode, searchQuery]);
+  }, [rawList, isDebtorsTab, isSearchMode, filterMode, searchQuery]);
 
-  // If no group is selected and not in debtors tab
-  if (!isDebtorsTab && !selectedGroup) {
+  // If no group is selected and not in debtors or search mode
+  if (!isSearchMode && !isDebtorsTab && !selectedGroup) {
     return (
       <div className="flex flex-col items-center justify-center h-full p-8 bg-[var(--bg-panel)] border border-[var(--border-glass)] rounded-2xl shadow-xl text-center">
         <div className="w-16 h-16 rounded-2xl bg-[var(--gold)]/10 border border-[var(--gold)]/20 flex items-center justify-center text-[var(--gold)] mb-4">
@@ -68,12 +77,32 @@ export default function GroupRoster({
   return (
     <div className="flex flex-col h-full bg-[var(--bg-panel)] border border-[var(--border-glass)] rounded-2xl shadow-xl overflow-hidden backdrop-blur-md">
       {/* Column Header */}
-      <div className="p-4 border-b border-[var(--border-glass)] bg-[var(--bg-void)]/40">
+      <div className="p-3.5 sm:p-4 border-b border-[var(--border-glass)] bg-[var(--bg-void)]/40">
+        {!isSearchMode && onBackToGroups && (
+          <div className="lg:hidden mb-2.5 pb-2.5 border-b border-[var(--border-glass)]/60 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={onBackToGroups}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-void)] border border-[var(--border-glass)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--gold)]/50 hover:text-[var(--gold)] active:scale-95 transition-all"
+            >
+              <ArrowLeft size={14} />
+              <span>Guruhlarga qaytish</span>
+            </button>
+            <span className="text-[11px] font-bold text-[var(--text-muted)]">
+              {filteredStudents.length} ta o&apos;quvchi
+            </span>
+          </div>
+        )}
+
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-base sm:text-lg font-black text-[var(--text-primary)]">
-                {isDebtorsTab ? "Filial Qarzdorlari Ro'yxati" : selectedGroup.name}
+                {isSearchMode
+                  ? `Qidiruv natijalari: "${globalSearchQuery}"`
+                  : isDebtorsTab
+                  ? "Filial Qarzdorlari Ro'yxati"
+                  : selectedGroup.name}
               </h2>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--gold)]/15 text-[var(--gold)] border border-[var(--gold)]/25">
                 {filteredStudents.length} ta o'quvchi
@@ -81,7 +110,9 @@ export default function GroupRoster({
             </div>
 
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              {isDebtorsTab ? (
+              {isSearchMode ? (
+                "Barcha guruhlar bo'yicha topilgan o'quvchilar"
+              ) : isDebtorsTab ? (
                 "Barcha guruhlar bo'yicha to'lanmagan oylik to'lovlar"
               ) : (
                 <>
@@ -94,8 +125,16 @@ export default function GroupRoster({
             </p>
           </div>
 
-          {/* Quick Metrics */}
-          {!isDebtorsTab && selectedGroup && (
+          {isSearchMode && onClearGlobalSearch ? (
+            <button
+              type="button"
+              onClick={onClearGlobalSearch}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-void)] border border-[var(--border-glass)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--gold)]/40 transition-all self-start sm:self-auto"
+            >
+              <X size={13} />
+              <span>Qidiruvni yopish</span>
+            </button>
+          ) : !isDebtorsTab && selectedGroup && (
             <div className="flex items-center gap-2 text-xs">
               <div className="px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-center gap-1.5 text-emerald-400">
                 <CheckCircle2 size={13} />
@@ -110,50 +149,54 @@ export default function GroupRoster({
         </div>
 
         {/* Filter & Search Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 mt-3 pt-3 border-t border-[var(--border-glass)]">
-          {!isDebtorsTab && (
-            <div className="flex items-center gap-1 bg-[var(--bg-void)] p-0.5 rounded-xl border border-[var(--border-glass)] w-full sm:w-auto">
-              <button
-                onClick={() => setFilterMode('all')}
-                className={`flex-1 sm:flex-none px-3 py-1 text-xs font-bold rounded-lg transition-all ${filterMode === 'all'
-                    ? 'bg-[var(--gold)] text-white font-bold'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-              >
-                Barchasi ({selectedGroup.students_count || 0})
-              </button>
-              <button
-                onClick={() => setFilterMode('unpaid')}
-                className={`flex-1 sm:flex-none px-3 py-1 text-xs font-bold rounded-lg transition-all ${filterMode === 'unpaid'
-                    ? 'bg-rose-500 text-white'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-              >
-                Qarzdorlar ({selectedGroup.unpaid_count || 0})
-              </button>
-              <button
-                onClick={() => setFilterMode('paid')}
-                className={`flex-1 sm:flex-none px-3 py-1 text-xs font-bold rounded-lg transition-all ${filterMode === 'paid'
-                    ? 'bg-emerald-500 text-white'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-              >
-                To'laganlar ({selectedGroup.paid_count || 0})
-              </button>
-            </div>
-          )}
+        {(!isDebtorsTab || !isSearchMode) && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 mt-3 pt-3 border-t border-[var(--border-glass)]">
+            {!isDebtorsTab && (
+              <div className="flex items-center gap-1 bg-[var(--bg-void)] p-0.5 rounded-xl border border-[var(--border-glass)] w-full sm:w-auto">
+                <button
+                  onClick={() => setFilterMode('all')}
+                  className={`flex-1 sm:flex-none px-3 py-1 text-xs font-bold rounded-lg transition-all ${filterMode === 'all'
+                      ? 'bg-[var(--gold)] text-white font-bold'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                >
+                  Barchasi ({rawList.length})
+                </button>
+                <button
+                  onClick={() => setFilterMode('unpaid')}
+                  className={`flex-1 sm:flex-none px-3 py-1 text-xs font-bold rounded-lg transition-all ${filterMode === 'unpaid'
+                      ? 'bg-rose-500 text-white'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                >
+                  Qarzdorlar ({isSearchMode ? rawList.filter(s => (s.remaining_amount || 0) > 0 && s.status !== 'discount').length : (selectedGroup?.unpaid_count || 0)})
+                </button>
+                <button
+                  onClick={() => setFilterMode('paid')}
+                  className={`flex-1 sm:flex-none px-3 py-1 text-xs font-bold rounded-lg transition-all ${filterMode === 'paid'
+                      ? 'bg-emerald-500 text-white'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                >
+                  To'laganlar ({isSearchMode ? rawList.filter(s => s.is_paid || s.status === 'discount').length : (selectedGroup?.paid_count || 0)})
+                </button>
+              </div>
+            )}
 
-          <div className="relative w-full sm:w-64">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="O'quvchi ismi yoki telefoni..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-[var(--bg-void)] border border-[var(--border-glass)] rounded-xl text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--gold)] transition-colors"
-            />
+            {!isSearchMode && (
+              <div className="relative w-full sm:w-64">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Guruh ichida qidirish..."
+                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-[var(--bg-void)] border border-[var(--border-glass)] rounded-xl text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--gold)] transition-colors"
+                />
+              </div>
+            )}
           </div>
-        </div>
+        )}
       </div>
 
       {/* Roster Table */}
@@ -227,10 +270,10 @@ export default function GroupRoster({
                             {st.student_phone}
                           </span>
                         )}
-                        {isDebtorsTab && (
+                        {(isDebtorsTab || isSearchMode) && st.group_name && (
                           <span className="text-[var(--gold)] flex items-center gap-1 font-medium">
                             <BookOpen size={11} />
-                            {st.group_name} ({st.mentor_name})
+                            {st.group_name}{st.mentor_name ? ` (${st.mentor_name})` : ''}
                           </span>
                         )}
                         {st.passed_lessons > 0 && (

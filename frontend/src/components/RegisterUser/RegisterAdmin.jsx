@@ -1,9 +1,10 @@
 import { useState } from"react";
 import { useNavigate, useOutletContext } from"react-router-dom";
-import { ArrowLeft, UserPlus, User, ShieldCheck, Phone, BookOpen, Key, Loader2, Building2, Eye, EyeOff } from"lucide-react";
+import { ArrowLeft, UserPlus, User, ShieldCheck, Phone, BookOpen, Key, Loader2, Building2, Eye, EyeOff, CheckCircle2, AlertCircle } from"lucide-react";
 import api from"../../tokenUpdater/updater";
 import toast from"react-hot-toast";
 import { useCurrentBranch } from"../Authorized/useBranchId";
+import { useUsernameAvailability } from"./useUsernameAvailability";
 
 export default function AdminRegisterView() {
  const navigate = useNavigate();
@@ -23,20 +24,35 @@ export default function AdminRegisterView() {
 
  const [loading, setLoading] = useState(false);
  const [showPassword, setShowPassword] = useState(false);
+ const [usernameSubmitError, setUsernameSubmitError] = useState("");
+ const usernameCheck = useUsernameAvailability(formData.username);
 
  const handleChange = (e) => {
+ if (e.target.name === "username") {
+ setUsernameSubmitError("");
+ }
  setFormData({ ...formData, [e.target.name]: e.target.value });
  };
 
  const handleSubmit = async (e) => {
  e.preventDefault();
+ if (usernameCheck.status === "taken") {
+ toast.error("Bu username allaqachon mavjud. Boshqa username tanlang.");
+ return;
+ }
+ if (usernameCheck.status === "invalid") {
+ toast.error(usernameCheck.message);
+ return;
+ }
  setLoading(true);
+ setUsernameSubmitError("");
 
  // Use branchId from context if available (Super Admin view), otherwise use currentBranchId
  const finalBranchId = branchId || currentBranchId;
 
  const dataToSend = {
  ...formData,
+ username: (formData.username || "").trim(),
  branch_id: finalBranchId
  };
 
@@ -48,7 +64,17 @@ export default function AdminRegisterView() {
  }
  } catch (error) {
  console.error("Xatolik:", error);
- toast.error(error.response?.data?.username ?"Bu username allaqachon mavjud." :"Xatolik yuz berdi.");
+ const errData = error.response?.data;
+ const usernameErr = Array.isArray(errData?.username) ? errData.username[0] : errData?.username;
+ const passErr = Array.isArray(errData?.password) ? errData.password[0] : errData?.password;
+ if (usernameErr) {
+ setUsernameSubmitError(usernameErr);
+ toast.error(usernameErr);
+ } else if (passErr) {
+ toast.error(passErr);
+ } else {
+ toast.error(errData?.detail || "Xatolik yuz berdi.");
+ }
  setLoading(false);
  }
  };
@@ -202,9 +228,31 @@ export default function AdminRegisterView() {
  type="text"
  placeholder="ali_admin"
  required
- className="lux-input !pl-11 !rounded-2xl"
+ className={`lux-input !pl-11 !pr-10 !rounded-2xl ${
+ usernameSubmitError || usernameCheck.status === "taken" || usernameCheck.status === "invalid"
+ ? "!border-red-500/60"
+ : usernameCheck.status === "available"
+ ? "!border-emerald-500/50"
+ : ""
+ }`}
  />
+ <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+ {usernameCheck.status === "checking" && <Loader2 size={15} className="animate-spin text-[var(--gold)]" />}
+ {usernameCheck.status === "available" && !usernameSubmitError && <CheckCircle2 size={15} className="text-emerald-500" />}
+ {(usernameSubmitError || usernameCheck.status === "taken" || usernameCheck.status === "invalid") && <AlertCircle size={15} className="text-red-500" />}
  </div>
+ </div>
+ {(usernameSubmitError || usernameCheck.message) && (
+ <p className={`text-[11px] font-bold ml-1 ${
+ usernameSubmitError || usernameCheck.status === "taken" || usernameCheck.status === "invalid"
+ ? "text-red-400"
+ : usernameCheck.status === "available"
+ ? "text-emerald-400"
+ : "text-[var(--text-muted)]"
+ }`}>
+ {usernameSubmitError || usernameCheck.message}
+ </p>
+ )}
  </div>
 
  <div className="space-y-1.5 focus-within:translate-x-1 transition-transform duration-300">
@@ -238,7 +286,7 @@ export default function AdminRegisterView() {
  <div className="pt-4">
  <button
  type="submit"
- disabled={loading || branchLoading}
+ disabled={loading || branchLoading || usernameCheck.status === "taken" || usernameCheck.status === "invalid"}
  className="lux-btn lux-btn-primary w-full !py-4 !rounded-[1.5rem] !text-[11px] shadow-xl shadow-[var(--gold)]/20 flex items-center justify-center gap-3 active:scale-95 disabled:opacity-50"
  >
  {loading ? (

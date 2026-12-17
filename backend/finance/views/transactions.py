@@ -61,7 +61,11 @@ class FinanceTransactionViewSet(viewsets.ModelViewSet):
         'record_type': ['exact'],      # NEW: payment / reversal / refund filter
         'date': ['exact', 'gte', 'lte']
     }
-    search_fields = ['title', 'description', 'payer_name']
+    search_fields = [
+        'title', 'description', 'payer_name',
+        'student_name', 'student__full_name', 'student__phone',
+        'group_name', 'group__name',
+    ]
 
     def get_queryset(self):
         user = self.request.user
@@ -104,8 +108,17 @@ class FinanceTransactionViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
-        branch = serializer.validated_data.get('branch') or self.request.user.branch
-        serializer.save(marked_by=self.request.user, branch=branch)
+        from rest_framework.exceptions import PermissionDenied
+        user = self.request.user
+        branch = serializer.validated_data.get('branch') or user.branch
+        if user.role == 'admin':
+            allowed_branches = [user.branch_id] if user.branch_id else []
+            if hasattr(user, 'branch_accesses'):
+                allowed_branches.extend(user.branch_accesses.values_list('branch_id', flat=True))
+            safe_branches = {int(b) for b in allowed_branches if b is not None}
+            if not branch or branch.id not in safe_branches:
+                raise PermissionDenied("Siz faqat o'zingizga biriktirilgan filialda operatsiya yarata olasiz.")
+        serializer.save(marked_by=user, branch=branch)
 
 
 

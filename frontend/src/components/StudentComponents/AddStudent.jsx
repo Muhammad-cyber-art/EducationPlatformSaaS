@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Plus, FileSpreadsheet, Camera } from 'lucide-react';
+import { Plus, FileSpreadsheet, Camera, ArrowLeft } from 'lucide-react';
 import { useAddStudent } from './useAddStudent';
 
 // Optimized Sub-components Imports
@@ -13,7 +13,7 @@ import BulkImportStudentModal from './BulkImportStudentModal';
 const StudentAdd = () => {
   const { branchId } = useOutletContext() || {};
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  
+
   const {
     formData, setFormData, preview, loading, searchResults, searching, groups, enrollmentToggles, setEnrollmentToggles,
     hasGroupId, paramGroupId, handleChange, handleImageChange, removeImage, handleEnrollExisting, handleSubmit, navigate
@@ -27,41 +27,30 @@ const StudentAdd = () => {
 
       <div className="max-w-[1400px] mx-auto space-y-6">
         {/* Yuqori panel: Rasm yoki fayldan ommaviy yuklash tugmasi */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 rounded-3xl bg-gradient-to-r from-white/[0.04] to-white/[0.01] border border-white/10 shadow-xl">
-          <div>
-            <h2 className="text-lg font-bold text-white tracking-wide flex items-center gap-2">
-              <span>Yangi o'quvchi qo'shish</span>
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-              Qo'lda to'ldirishingiz yoki tayyor Excel / Rasm (kamera) faylini import qilishingiz mumkin
-            </p>
-          </div>
-
+        <div className="flex items-center gap-4 mb-2">
           <button
             type="button"
-            onClick={() => setIsImportModalOpen(true)}
-            className="lux-btn flex items-center gap-2.5 !px-6 !py-3.5 !bg-[var(--gold)]/10 hover:!bg-[var(--gold)]/20 !border-[var(--gold)]/30 !text-[var(--gold)] font-bold text-xs rounded-2xl shadow-[0_4px_20px_rgba(212,175,55,0.15)] transition-all transform hover:-translate-y-0.5 cursor-pointer"
+            onClick={() => navigate(-1)}
+            className="p-3 bg-[var(--gold-dim)] text-[var(--gold)] rounded-xl border border-[var(--gold)]/20 hover:scale-105 active:scale-95 transition-all outline-none"
           >
-            <div className="flex items-center gap-1.5">
-              <FileSpreadsheet size={16} />
-              <Camera size={15} />
-            </div>
-            <span>Rasm yoki fayl orqali o'quvchi qo'shish</span>
+            <ArrowLeft size={18} />
           </button>
+          <div className="h-0.5 w-12 bg-[var(--gold)] opacity-30"></div>
         </div>
-
         <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <IdentitySection
-            navigate={navigate}
-            hasGroupId={hasGroupId}
-            paramGroupId={paramGroupId}
-            preview={preview}
-            handleImageChange={handleImageChange}
-            removeImage={removeImage}
-            notes={formData.notes}
-            handleChange={handleChange}
-          />
-
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 rounded-3xl bg-gradient-to-r from-white/[0.04] to-white/[0.01] border border-white/10 shadow-xl">
+            <button
+              type="button"
+              onClick={() => setIsImportModalOpen(true)}
+              className="lux-btn flex items-center gap-2.5 !px-6 !py-3.5 !bg-[var(--gold)]/10 hover:!bg-[var(--gold)]/20 !border-[var(--gold)]/30 !text-[var(--gold)] font-bold text-xs rounded-2xl shadow-[0_4px_20px_rgba(212,175,55,0.15)] transition-all transform hover:-translate-y-0.5 cursor-pointer"
+            >
+              <div className="flex items-center gap-1.5">
+                <FileSpreadsheet size={16} />
+                <Camera size={15} />
+              </div>
+              <span>Rasm yoki fayl orqali o'quvchi qo'shish</span>
+            </button>
+          </div>
           <div className="lg:col-span-8 space-y-6">
             <PersonalDataSection
               hasGroupId={hasGroupId}
@@ -78,7 +67,16 @@ const StudentAdd = () => {
             <ParentInfoSection formData={formData} handleChange={handleChange} />
 
             <FinancialSection formData={formData} setFormData={setFormData} handleChange={handleChange} />
-
+            <IdentitySection
+              navigate={navigate}
+              hasGroupId={hasGroupId}
+              paramGroupId={paramGroupId}
+              preview={preview}
+              handleImageChange={handleImageChange}
+              removeImage={removeImage}
+              notes={formData.notes}
+              handleChange={handleChange}
+            />
             <div className="flex justify-end gap-5 pt-10 pb-20">
               <button
                 type="button"

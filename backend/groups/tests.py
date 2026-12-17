@@ -176,3 +176,62 @@ class GroupAPITests(APITestCase):
         self.assertEqual(data['created_count'], 1)
         self.assertEqual(data['failed_count'], 2)
         self.assertEqual(len(data['failed_students']), 2)
+
+    def test_patch_student_notes_preserves_prorated_payment_and_exposes_roster_notes(self):
+        """Izoh (notes) tahrirlanganda prorated to'lov summasi buzilmasligi va roster da qaytishi kerak"""
+        from decimal import Decimal
+        from django.utils import timezone
+        from finance.models import Payment
+
+        group = Group.objects.create(
+            name="Prorated Group",
+            branch=self.branch1,
+            mentor=self.mentor1,
+            admin=self.admin1,
+            monthly_price=Decimal("200000"),
+        )
+        student = Student.objects.create(full_name="Ali Valiyev", phone="901234567", group=group)
+        month_start = timezone.now().date().replace(day=1)
+        payment, _ = Payment.objects.update_or_create(
+            student=student,
+            group=group,
+            month=month_start,
+            defaults={"amount": Decimal("123000"), "is_paid": False},
+        )
+
+        self.client.force_authenticate(user=self.admin1)
+        detail_url = reverse('student-detail', kwargs={'pk': student.pk})
+        patch_res = self.client.patch(
+            detail_url,
+            {"notes": "Haftada 2 marta qo'shimcha darsga keladi"},
+            format='json',
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
+
+        student.refresh_from_db()
+        payment.refresh_from_db()
+        self.assertEqual(student.notes, "Haftada 2 marta qo'shimcha darsga keladi")
+        self.assertEqual(payment.amount, Decimal("123000"))
+
+        roster_url = reverse('attendance-roster')
+        roster_res = self.client.get(roster_url, {"group_id": group.id, "date": timezone.now().date().isoformat()})
+        self.assertEqual(roster_res.status_code, status.HTTP_200_OK)
+        roster_data = roster_res.json()
+        self.assertEqual(len(roster_data["students"]), 1)
+        self.assertEqual(
+            roster_data["students"][0]["notes"],
+            "Haftada 2 marta qo'shimcha darsga keladi",
+        )
+
+        # Mentor ham o'z guruhi o'quvchisiga izoh yoza olishi kerak
+        self.client.force_authenticate(user=self.mentor1)
+        mentor_patch = self.client.patch(
+            detail_url,
+            {"notes": "Mentor izohi"},
+            format='json',
+        )
+        self.assertEqual(mentor_patch.status_code, status.HTTP_200_OK)
+        student.refresh_from_db()
+        payment.refresh_from_db()
+        self.assertEqual(student.notes, "Mentor izohi")
+        self.assertEqual(payment.amount, Decimal("123000"))

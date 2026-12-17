@@ -12,7 +12,8 @@ const KassaFilters = ({
     activeTab,
     setActiveTab,
     paymentsCount,
-    withdrawalsCount
+    withdrawalsCount,
+    isBranchScoped = false,
 }) => {
     const [localSearch, setLocalSearch] = React.useState(filters.search || "");
 
@@ -87,26 +88,28 @@ const KassaFilters = ({
                     </button>
                 </div>
 
-                {/* 2. Branch Selector */}
-                <div className="relative min-w-[150px] flex-1 md:flex-none">
-                    <select
-                        value={filters.branch}
-                        onChange={(e) => {
-                            const newBranch = e.target.value;
-                            setFilters(prev => ({ ...prev, branch: newBranch, group: "" }));
-                        }}
-                        className="w-full h-12 bg-[var(--input-bg)] border border-white/[0.06] rounded-xl pl-4 pr-12 text-[11px] font-black text-[var(--text-primary)] outline-none focus:border-amber-500/50 transition-all appearance-none cursor-pointer"
-                    >
-                        <option value="" className="bg-[var(--bg-panel)] text-[var(--text-primary)]">Barcha Filiallar</option>
-                        {branches.map(b => (
-                            <option key={b.id} value={b.id} className="bg-[var(--bg-panel)] text-[var(--text-primary)]">{b.name}</option>
-                        ))}
-                    </select>
-                    <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-[var(--gold)] opacity-80 pointer-events-none">
-                        <Building2 size={16} strokeWidth={2.2} />
-                        <ChevronRight size={14} className="rotate-90 opacity-80" strokeWidth={2.5} />
+                {/* 2. Branch Selector (faqat Super Admin uchun) */}
+                {!isBranchScoped && (
+                    <div className="relative min-w-[150px] flex-1 md:flex-none">
+                        <select
+                            value={filters.branch}
+                            onChange={(e) => {
+                                const newBranch = e.target.value;
+                                setFilters(prev => ({ ...prev, branch: newBranch, group: "" }));
+                            }}
+                            className="w-full h-12 bg-[var(--input-bg)] border border-white/[0.06] rounded-xl pl-4 pr-12 text-[11px] font-black text-[var(--text-primary)] outline-none focus:border-amber-500/50 transition-all appearance-none cursor-pointer"
+                        >
+                            <option value="" className="bg-[var(--bg-panel)] text-[var(--text-primary)]">Barcha Filiallar</option>
+                            {branches.map(b => (
+                                <option key={b.id} value={b.id} className="bg-[var(--bg-panel)] text-[var(--text-primary)]">{b.name}</option>
+                            ))}
+                        </select>
+                        <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-[var(--gold)] opacity-80 pointer-events-none">
+                            <Building2 size={16} strokeWidth={2.2} />
+                            <ChevronRight size={14} className="rotate-90 opacity-80" strokeWidth={2.5} />
+                        </div>
                     </div>
-                </div>
+                )}
 
                 {/* 3. Group Selector (Filial tanlangandan so'ng faollashadi) */}
                 <div className="relative min-w-[160px] flex-1 md:flex-none">
@@ -150,6 +153,7 @@ const KassaFilters = ({
                         <option value="" className="bg-[var(--bg-panel)] text-[var(--text-primary)]">Barcha Metodlar</option>
                         <option value="cash" className="bg-[var(--bg-panel)] text-[var(--text-primary)]">Naqd (Cash)</option>
                         <option value="click" className="bg-[var(--bg-panel)] text-[var(--text-primary)]">Click / Karta</option>
+                        <option value="payme" className="bg-[var(--bg-panel)] text-[var(--text-primary)]">Payme</option>
                     </select>
                     <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-[var(--gold)] opacity-80 pointer-events-none">
                         <CreditCard size={16} strokeWidth={2.2} />
@@ -158,7 +162,7 @@ const KassaFilters = ({
                 </div>
 
                 {/* 5. Clear Filters Button */}
-                {(filters.search || filters.branch || filters.group || filters.method) && (
+                {(filters.search || (!isBranchScoped && filters.branch) || filters.group || filters.method) && (
                     <button
                         onClick={clearFilters}
                         className="w-12 h-12 flex items-center justify-center bg-red-500/10 text-red-500 border border-red-500/20 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-lg cursor-pointer shrink-0"

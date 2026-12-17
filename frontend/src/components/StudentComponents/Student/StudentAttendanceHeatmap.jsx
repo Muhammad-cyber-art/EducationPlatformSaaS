@@ -19,7 +19,9 @@ import {
   LayoutGrid,
   Columns,
   RotateCw,
-  GraduationCap
+  GraduationCap,
+  StickyNote,
+  X
 } from "lucide-react";
 
 const MONTH_NAMES = [
@@ -52,6 +54,7 @@ export default function StudentAttendanceHeatmap({ studentId, studentName, stude
     return "horizontal";
   }); // 'horizontal' (GitHub matrix) or 'calendar' (7-col calendar)
   const [hoveredDay, setHoveredDay] = useState(null);
+  const [selectedDayDate, setSelectedDayDate] = useState(null);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0, isBelow: false });
 
   // Ekran o'lchamini kuzatish (responsive holat)
@@ -199,12 +202,19 @@ export default function StudentAttendanceHeatmap({ studentId, studentName, stude
         isForThisGroup = d.groups.some((gn) => String(gn).trim().toLowerCase() === targetName);
       }
 
+      const matchingNotes = Array.isArray(d.notes)
+        ? d.notes.filter((n) => Number(n.group_id) === targetId)
+        : [];
+      const filteredNote = matchingNotes.map((n) => n.note).join("\n");
+
       if (!isForThisGroup) {
         return {
           ...d,
           is_lesson_day: false,
           status: "no_lesson",
           groups: [],
+          note: filteredNote,
+          notes: matchingNotes,
         };
       }
 
@@ -223,7 +233,11 @@ export default function StudentAttendanceHeatmap({ studentId, studentName, stude
         unconfirmed += 1;
       }
 
-      return d;
+      return {
+        ...d,
+        note: filteredNote,
+        notes: matchingNotes,
+      };
     });
 
     const rate = passed > 0 ? Math.round((attended / passed) * 1000) / 10 : future > 0 ? 0 : 100.0;
@@ -241,6 +255,14 @@ export default function StudentAttendanceHeatmap({ studentId, studentName, stude
       },
     };
   }, [attendancePayload, selectedGroupId, allGroupsList]);
+
+  const activeSelectedDay = useMemo(() => {
+    if (!selectedDayDate) return null;
+    return days.find((d) => d.date === selectedDayDate) || null;
+  }, [days, selectedDayDate]);
+
+  const hasDayNote = (day) =>
+    Boolean(day && ((Array.isArray(day.notes) && day.notes.length > 0) || (day.note && day.note.trim())));
 
   // Sahifa aylantirilganda (scroll) yoki tashqariga bosilganda tooltip/kartani yopish
   useEffect(() => {
@@ -348,11 +370,16 @@ export default function StudentAttendanceHeatmap({ studentId, studentName, stude
   const handleCellClick = (day, e) => {
     if (!day) return;
     e.stopPropagation();
-    if (hoveredDay?.date === day.date) {
-      setHoveredDay(null);
-    } else {
-      handleDayInteraction(day, e);
+    if (isMobile) {
+      if (hoveredDay?.date === day.date) {
+        setHoveredDay(null);
+      } else {
+        handleDayInteraction(day, e);
+      }
+      return;
     }
+
+    setSelectedDayDate((prev) => (prev === day.date ? null : day.date));
   };
 
   const handleMouseLeave = () => {
@@ -702,6 +729,18 @@ export default function StudentAttendanceHeatmap({ studentId, studentName, stude
                                   >
                                     {day.day}
                                   </span>
+                                  {hasDayNote(day) && (
+                                    <span
+                                      title="Bu kun uchun izoh mavjud — bosib ko'ring"
+                                      className={`inline-flex items-center justify-center rounded p-0.5 ${
+                                        day.status === "present" || day.status === "absent"
+                                          ? "bg-white/25 text-white"
+                                          : "bg-[var(--gold-dim)] text-[var(--gold)]"
+                                      }`}
+                                    >
+                                      <StickyNote size={10} />
+                                    </span>
+                                  )}
                                 </div>
 
                                 <div className="flex items-center gap-1 shrink-0">
@@ -790,11 +829,25 @@ export default function StudentAttendanceHeatmap({ studentId, studentName, stude
                               {day.day}
                             </span>
 
-                            {day.is_today && (
-                              <span className="text-[7px] sm:text-[8px] font-black text-amber-500 bg-amber-500/15 border border-amber-500/30 px-1 py-0.5 rounded uppercase hidden md:inline">
-                                Bugun
-                              </span>
-                            )}
+                            <div className="flex items-center gap-1">
+                              {hasDayNote(day) && (
+                                <span
+                                  title="Bu kun uchun izoh mavjud — bosib ko'ring"
+                                  className={`inline-flex items-center justify-center rounded p-0.5 ${
+                                    day.status === "present" || day.status === "absent"
+                                      ? "bg-white/25 text-white"
+                                      : "bg-[var(--gold-dim)] text-[var(--gold)]"
+                                  }`}
+                                >
+                                  <StickyNote size={11} />
+                                </span>
+                              )}
+                              {day.is_today && (
+                                <span className="text-[7px] sm:text-[8px] font-black text-amber-500 bg-amber-500/15 border border-amber-500/30 px-1 py-0.5 rounded uppercase hidden md:inline">
+                                  Bugun
+                                </span>
+                              )}
+                            </div>
                           </div>
 
                           <div className="mt-0.5 sm:mt-1 flex items-center justify-center sm:justify-between w-full text-[9px] sm:text-[10px] font-black">
@@ -906,6 +959,34 @@ export default function StudentAttendanceHeatmap({ studentId, studentName, stude
                 Guruh: <span className="text-white font-black text-white-force">{hoveredDay.groups.join(", ")}</span>
               </p>
             )}
+
+            <div className="mt-2.5 pt-2 border-t border-white/10">
+              <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-[var(--gold)] mb-1">
+                <StickyNote size={12} />
+                <span>Dars izohi</span>
+              </div>
+              {hasDayNote(hoveredDay) ? (
+                Array.isArray(hoveredDay.notes) && hoveredDay.notes.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {hoveredDay.notes.map((n, idx) => (
+                      <div key={idx} className="rounded-lg bg-white/5 border border-white/10 px-2.5 py-1.5">
+                        {n.group_name && (
+                          <p className="text-[10px] font-bold text-[var(--gold)]">{n.group_name}</p>
+                        )}
+                        <p className="text-xs text-white whitespace-pre-wrap leading-relaxed">{n.note}</p>
+                        {n.updated_by && (
+                          <p className="text-[9px] text-[#aaaaaa] mt-0.5">Yozdi: {n.updated_by}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-white whitespace-pre-wrap leading-relaxed">{hoveredDay.note}</p>
+                )
+              ) : (
+                <p className="text-[11px] text-[#999999] italic">Ushbu kun uchun izoh kiritilmagan.</p>
+              )}
+            </div>
           </div>
         ) : (
           /* DESKTOP FLOATING CURSOR TOOLTIP */
@@ -965,8 +1046,116 @@ export default function StudentAttendanceHeatmap({ studentId, studentName, stude
                 Guruh: <span className="text-white font-black text-white-force">{hoveredDay.groups.join(", ")}</span>
               </p>
             )}
+
+            {hasDayNote(hoveredDay) && (
+              <div className="mt-1.5 border-t border-white/10 pt-1.5 max-w-[260px]">
+                <p className="text-[10px] font-black text-[var(--gold)] flex items-center gap-1">
+                  <StickyNote size={11} /> Izoh:
+                </p>
+                <p className="text-[11px] text-white whitespace-pre-wrap line-clamp-3 mt-0.5">
+                  {hoveredDay.note}
+                </p>
+              </div>
+            )}
           </div>
         )
+      )}
+
+      {/* 4B. DESKTOP SELECTED DAY DETAIL & NOTE CARD */}
+      {!isMobile && activeSelectedDay && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="rounded-2xl bg-[var(--bg-void)] border border-[var(--gold)]/35 p-4 shadow-md animate-lux-fade space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-3 flex-wrap border-b border-[var(--border-glass)] pb-2.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="px-2.5 py-1 rounded-lg bg-[var(--gold-dim)] border border-[var(--gold)]/30 text-xs font-black text-[var(--gold)] font-mono">
+                {activeSelectedDay.date}
+              </span>
+              <span className="text-xs font-bold text-[var(--text-secondary)]">
+                {DAY_NAMES[activeSelectedDay.day_of_week]?.full}
+              </span>
+              {activeSelectedDay.status === "present" && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[11px] font-black">
+                  <CheckCircle2 size={13} /> Kelgan
+                </span>
+              )}
+              {activeSelectedDay.status === "absent" && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-red-500/15 border border-red-500/30 text-red-600 dark:text-red-400 text-[11px] font-black">
+                  <XCircle size={13} /> Dars qoldirgan
+                </span>
+              )}
+              {activeSelectedDay.status === "unconfirmed" && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-300 text-[11px] font-black">
+                  <HelpCircle size={13} /> Olinmagan
+                </span>
+              )}
+              {activeSelectedDay.status === "future" && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-600 dark:text-sky-300 text-[11px] font-black">
+                  <Clock size={13} /> Rejada
+                </span>
+              )}
+              {activeSelectedDay.groups?.length > 0 && (
+                <span className="text-xs font-semibold text-[var(--text-muted)]">
+                  • Guruh: <span className="text-[var(--text-primary)] font-bold">{activeSelectedDay.groups.join(", ")}</span>
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSelectedDayDate(null)}
+              aria-label="Yopish"
+              className="w-7 h-7 rounded-lg bg-[var(--bg-panel)] border border-[var(--border-glass)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--gold)]/40 flex items-center justify-center transition-all"
+            >
+              <X size={14} />
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[var(--gold)]">
+              <StickyNote size={13} />
+              <span>Ushbu kun izohi</span>
+            </div>
+
+            {hasDayNote(activeSelectedDay) ? (
+              Array.isArray(activeSelectedDay.notes) && activeSelectedDay.notes.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {activeSelectedDay.notes.map((n, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-xl bg-[var(--bg-panel)] border border-[var(--border-glass)] px-3.5 py-2.5 space-y-1"
+                    >
+                      {n.group_name && (
+                        <span className="inline-block text-[10px] font-black uppercase tracking-wider text-[var(--gold)]">
+                          {n.group_name}
+                        </span>
+                      )}
+                      <p className="text-xs sm:text-sm font-medium text-[var(--text-primary)] whitespace-pre-wrap leading-relaxed">
+                        {n.note}
+                      </p>
+                      {n.updated_by && (
+                        <p className="text-[10px] text-[var(--text-muted)]">
+                          Muallif: {n.updated_by}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl bg-[var(--bg-panel)] border border-[var(--border-glass)] px-3.5 py-2.5">
+                  <p className="text-xs sm:text-sm font-medium text-[var(--text-primary)] whitespace-pre-wrap leading-relaxed">
+                    {activeSelectedDay.note}
+                  </p>
+                </div>
+              )
+            ) : (
+              <p className="text-xs text-[var(--text-muted)] italic">
+                Ushbu sana uchun izoh kiritilmagan.
+              </p>
+            )}
+          </div>
+        </div>
       )}
 
       {/* 5. GITHUB-STYLE FOOTER LEGEND */}

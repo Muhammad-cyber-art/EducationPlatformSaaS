@@ -108,23 +108,6 @@ const SuperAdminDashboard = () => {
     return (
         <div className="animate-lux-fade space-y-4 md:space-y-10">
             {/* Atmosphere Background */}
-            <div className="fixed inset-0 pointer-events-none -z-10">
-                <div className="absolute top-[-10%] left-[-10%] w-[600px] h-[600px] bg-[var(--gold)]/5 rounded-full blur-[140px]"></div>
-                <div className="absolute bottom-[-10%] right-[-10%] w-[400px] h-[400px] bg-[var(--gold)]/5 rounded-full blur-[120px]"></div>
-            </div>
-
-            {/* HEADER ACTION AREA */}
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 md:gap-6 pb-4 md:pb-6 border-b border-[var(--border-glass)]">
-                <div>
-                    <h1 className="text-2xl md:text-4xl font-black text-[var(--text-primary)] tracking-tighter capitalize mb-1">Markaziy Boshqaruv</h1>
-                    <p className="text-[9px] md:text-[10px] text-[var(--text-muted)] font-black capitalize tracking-[0.3em] flex items-center gap-2">
-                        <ShieldCheck size={11} className="text-[var(--gold)]" /> Tizimning asosiy boshqaruv paneli
-                    </p>
-                </div>
-                <div className="hidden md:block px-4 py-2 rounded-full bg-[var(--gold-dim)] border border-[var(--gold)]/20 text-[9px] font-black capitalize tracking-widest text-[var(--gold)]">
-                    Holat: To'liq boshqaruv
-                </div>
-            </div>
 
             {/* STATS MATRIX */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-6">
@@ -250,10 +233,10 @@ const SuperAdminDashboard = () => {
                             const completedCount = hw.stats?.full || 0;
                             const totalCount = hw.stats?.total || 0;
                             const rate = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
-                            
+
                             return (
-                                <div 
-                                    key={hw.id} 
+                                <div
+                                    key={hw.id}
                                     onClick={() => navigate(`/super_admin/branch/${branchId}/groups/${hw.group_id}/homeworks/${hw.id}`)}
                                     className="shrink-0 w-[290px] sm:w-[320px] min-h-[220px] relative group p-5 rounded-2xl bg-[var(--bg-void)] border border-[var(--border-glass)] hover:border-[var(--gold)]/30 hover:translate-y-[-2px] transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-sm cursor-pointer"
                                 >
@@ -276,12 +259,12 @@ const SuperAdminDashboard = () => {
                                                     </span>
                                                 </div>
                                             </div>
-                                            
+
                                             {/* Circular rate badge */}
                                             <div className={`w-10 h-10 rounded-xl flex flex-col items-center justify-center border font-black text-xs shrink-0
-                                                ${rate >= 80 ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-500' : 
-                                                  rate >= 50 ? 'bg-amber-500/10 border-amber-500/20 text-amber-500' : 
-                                                  'bg-rose-500/10 border-rose-500/20 text-rose-500'}`}
+                                                ${rate >= 80 ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-500' :
+                                                    rate >= 50 ? 'bg-amber-500/10 border-amber-500/20 text-amber-500' :
+                                                        'bg-rose-500/10 border-rose-500/20 text-rose-500'}`}
                                             >
                                                 {rate}%
                                             </div>
@@ -293,7 +276,7 @@ const SuperAdminDashboard = () => {
                                                 <span className="text-[var(--text-secondary)]">O'qituvchi:</span>
                                                 <span className="text-[var(--text-primary)] truncate max-w-[120px]">{hw.mentor_name}</span>
                                             </div>
-                                            
+
                                             <div className="grid grid-cols-3 gap-2 text-center text-[9px] font-black">
                                                 <div className="p-1.5 rounded-lg bg-emerald-500/5 border border-emerald-500/10 text-emerald-500">
                                                     <div className="text-xs font-black">{hw.stats?.full || 0}</div>
@@ -318,11 +301,11 @@ const SuperAdminDashboard = () => {
                                             <span>{hw.stats?.full || 0} / {hw.stats?.total || 0} topshirdi</span>
                                         </div>
                                         <div className="h-1.5 w-full bg-[var(--bg-panel)] rounded-full overflow-hidden border border-[var(--border-glass)]">
-                                            <div 
+                                            <div
                                                 className={`h-full rounded-full transition-all duration-500 
-                                                    ${rate >= 80 ? 'bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.3)]' : 
-                                                      rate >= 50 ? 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.3)]' : 
-                                                      'bg-rose-500 shadow-[0_0_10px_rgba(239,68,68,0.3)]'}`}
+                                                    ${rate >= 80 ? 'bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.3)]' :
+                                                        rate >= 50 ? 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.3)]' :
+                                                            'bg-rose-500 shadow-[0_0_10px_rgba(239,68,68,0.3)]'}`}
                                                 style={{ width: `${rate}%` }}
                                             ></div>
                                         </div>
@@ -335,7 +318,7 @@ const SuperAdminDashboard = () => {
             </div>
 
             {/* GROWTH CHART */}
-            <StudentGrowthChart data={growthData} />
+            <StudentGrowthChart key={branchId} data={growthData} branchId={branchId} />
 
             {/* ABSENT STUDENTS MODAL */}
             <AbsentStudentsModal

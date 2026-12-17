@@ -680,7 +680,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         dars sanalari va davomat holatini to'liq formatda bitta JSON javobda qaytaradi.
         """
         from django.utils import timezone
-        from homework_attends.models import Attendance
+        from homework_attends.models import Attendance, LessonNote
         from homework_attends.serializers import AttendanceSerializer
         from finance.models import Payment
 
@@ -717,6 +717,12 @@ class GroupViewSet(viewsets.ModelViewSet):
             month=month_start
         ).values('student_id', 'group_id', 'id', 'is_paid')
         payment_map = {(p['student_id'], p['group_id']): p for p in payments}
+
+        today_notes = LessonNote.objects.filter(
+            group_id__in=group_ids,
+            date=today,
+        ).values('student_id', 'group_id', 'note')
+        today_note_map = {(n['student_id'], n['group_id']): n['note'] for n in today_notes}
 
         # O'tgan tasdiqlangan davomat kunlarini barcha guruhlar uchun bitta tezkor so'rovda olish
         all_att_dates = Attendance.objects.filter(
@@ -772,13 +778,17 @@ class GroupViewSet(viewsets.ModelViewSet):
                 }
                 for e in active_enrollments
             }
+            group_lesson_note_map = {
+                s.id: today_note_map.get((s.id, group.id), "") for s in group_students
+            }
             students_list = StudentGroupListSerializer(
                 group_students,
                 many=True,
                 context={
                     'payment_map': group_payment_map,
                     'enrollment_map': group_enrollment_map,
-                    'frozen_map': group_frozen_map
+                    'frozen_map': group_frozen_map,
+                    'lesson_note_map': group_lesson_note_map,
                 }
             ).data
 
@@ -1005,43 +1015,31 @@ class StudentViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='growth_statistics')
     def growth_statistics(self, request):
-        from django.utils import timezone
-        from archivebase.models import ArchivedStudent
-        from branches.models import Branch
+        from .analytics import get_growth_statistics
+        data = get_growth_statistics(
+            request.user,
+            branch_id_raw=request.query_params.get('branch_id'),
+            granularity=request.query_params.get('granularity', 'monthly'),
+            months_raw=request.query_params.get('months'),
+            month_str=request.query_params.get('month'),
+        )
+        return Response(data)
 
-        branch_id = request.query_params.get('branch_id')
-        today = timezone.localdate()
-        data = []
-
-        uz_months = {
-            1: 'Yan', 2: 'Fev', 3: 'Mar', 4: 'Apr', 5: 'May', 6: 'Iyun',
-            7: 'Iyul', 8: 'Avg', 9: 'Sen', 10: 'Okt', 11: 'Noy', 12: 'Dek'
-        }
-
-        for i in range(5, -1, -1):
-            m = today.month - i
-            y = today.year
-            while m <= 0:
-                m += 12
-                y -= 1
-
-            joined_qs = Student.objects.filter(joined_at__year=y, joined_at__month=m)
-            archived_qs = ArchivedStudent.objects.filter(archived_at__year=y, archived_at__month=m)
-
-            if branch_id:
-                joined_qs = joined_qs.filter(branch_id=branch_id)
-                branch = Branch.objects.filter(id=branch_id).first()
-                if branch:
-                    archived_qs = archived_qs.filter(branch_name=branch.name)
-
-            month_name = f"{uz_months[m]} {y}"
-
-            data.append({
-                "name": month_name,
-                "Kelganlar": joined_qs.count(),
-                "Ketganlar": archived_qs.count()
-            })
-
+    @action(detail=False, methods=['get'], url_path='growth_students')
+    def growth_students(self, request):
+        from .analytics import get_growth_students
+        data = get_growth_students(
+            request.user,
+            branch_id_raw=request.query_params.get('branch_id'),
+            period_type=request.query_params.get('period_type', 'month'),
+            period_str=request.query_params.get('period'),
+            start_str=request.query_params.get('start_date'),
+            end_str=request.query_params.get('end_date'),
+            metric=request.query_params.get('metric', 'joined'),
+            search=request.query_params.get('search', ''),
+            page_raw=request.query_params.get('page', 1),
+            page_size_raw=request.query_params.get('page_size', 20),
+        )
         return Response(data)
 
     @action(detail=False, methods=['post'], url_path='import-file',

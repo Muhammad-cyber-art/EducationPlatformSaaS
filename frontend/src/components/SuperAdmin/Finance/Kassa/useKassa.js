@@ -20,16 +20,16 @@ const getDateRange = (monthFilter) => {
     let year, month;
     if (monthFilter) {
         const parts = monthFilter.split('-');
-        year = parseInt(parts[0]);
-        month = parseInt(parts[1]);
+        year = parseInt(parts[0], 10);
+        month = parseInt(parts[1], 10);
     } else {
         const now = new Date();
         year = now.getFullYear();
         month = now.getMonth() + 1;
     }
-    const start = new Date(year, month - 1, 1).toISOString().split('T')[0];
-    const end = new Date(year, month, 0).toISOString().split('T')[0];
-    return { date_gte: start, date_lte: end };
+    const mm = String(month).padStart(2, '0');
+    const lastDay = String(new Date(year, month, 0).getDate()).padStart(2, '0');
+    return { date_gte: `${year}-${mm}-01`, date_lte: `${year}-${mm}-${lastDay}` };
 };
 
 const initialState = {
@@ -118,9 +118,16 @@ function kassaReducer(state, action) {
     }
 }
 
-export const useKassa = () => {
+export const useKassa = ({ fixedBranchId = null, isBranchScoped = false } = {}) => {
     const navigate = useNavigate();
-    const [state, dispatch] = useReducer(kassaReducer, initialState);
+    const lockedBranchId = isBranchScoped && fixedBranchId ? String(fixedBranchId) : "";
+    const [state, dispatch] = useReducer(kassaReducer, {
+        ...initialState,
+        filters: {
+            ...initialState.filters,
+            branch: lockedBranchId,
+        }
+    });
 
     const {
         payments,
@@ -145,6 +152,14 @@ export const useKassa = () => {
     } = state;
 
     const userInfo = useMemo(() => get_user_info(), []);
+
+    useEffect(() => {
+        if (!isBranchScoped) return;
+        dispatch({
+            type: 'SET_FILTERS',
+            payload: (prev) => (prev.branch === lockedBranchId ? prev : { ...prev, branch: lockedBranchId, group: "" })
+        });
+    }, [isBranchScoped, lockedBranchId]);
 
     // Tanlangan filial bo'yicha guruhlarni dinamik yuklash
     useEffect(() => {
@@ -202,7 +217,8 @@ export const useKassa = () => {
     }, [filters.branch]);
 
     const fetchTodayStats = useCallback(async () => {
-        const today = new Date().toISOString().split('T')[0];
+        if (isBranchScoped && !filters.branch) return;
+        const today = new Date().toLocaleDateString('sv-SE');
         const cacheKey = `kassa_today_stats_${filters.branch || 'all'}`;
         try {
             const baseParams = { date: today, branch: filters.branch || undefined };
@@ -245,9 +261,10 @@ export const useKassa = () => {
             } catch (e) {}
             console.warn("[Kassa] Error fetching today stats, falling back to empty:", err?.message);
         }
-    }, [filters.branch]);
+    }, [filters.branch, isBranchScoped]);
 
     const fetchPayments = useCallback(async (page = 1, isLoadMore = false) => {
+        if (isBranchScoped && !filters.branch) return;
         const cacheKey = `kassa_incomes_${filters.month}_${filters.branch || 'all'}_${filters.group || 'all'}_${filters.method || 'all'}`;
         try {
             if (isLoadMore) dispatch({ type: 'SET_LOADING_MORE', payload: true });
@@ -312,9 +329,10 @@ export const useKassa = () => {
             dispatch({ type: 'SET_LOADING', payload: false });
             dispatch({ type: 'SET_LOADING_MORE', payload: false });
         }
-    }, [filters.month, filters.search, filters.branch, filters.group, filters.method]);
+    }, [filters.month, filters.search, filters.branch, filters.group, filters.method, isBranchScoped]);
 
     const fetchWithdrawals = useCallback(async (page = 1, isLoadMore = false) => {
+        if (isBranchScoped && !filters.branch) return;
         const cacheKey = `kassa_expenses_${filters.month}_${filters.branch || 'all'}`;
         try {
             if (isLoadMore) dispatch({ type: 'SET_LOADING_MORE', payload: true });
@@ -373,7 +391,7 @@ export const useKassa = () => {
             dispatch({ type: 'SET_LOADING', payload: false });
             dispatch({ type: 'SET_LOADING_MORE', payload: false });
         }
-    }, [filters.month, filters.branch]);
+    }, [filters.month, filters.branch, isBranchScoped]);
 
     const fetchKassaData = useCallback(async () => {
         fetchTodayStats();
@@ -397,6 +415,7 @@ export const useKassa = () => {
     }, [activeTab, hasMorePayments, hasMoreWithdrawals, loading, loadingMore, paymentsPage, withdrawalsPage, fetchPayments, fetchWithdrawals]);
 
     useEffect(() => {
+        if (isBranchScoped) return;
         const fetchBranches = async () => {
             try {
                 const res = await api.get("/add_branch/branches/");
@@ -419,7 +438,7 @@ export const useKassa = () => {
             }
         };
         fetchBranches();
-    }, []);
+    }, [isBranchScoped]);
 
     useEffect(() => {
         fetchKassaData();
@@ -498,8 +517,8 @@ export const useKassa = () => {
     }, [payments, filters.group, groups]);
 
     const clearFilters = useCallback(() => {
-        dispatch({ type: 'SET_FILTERS', payload: { branch: "", group: "", method: "", search: "", month: getCurrentMonth() } });
-    }, []);
+        dispatch({ type: 'SET_FILTERS', payload: { branch: lockedBranchId, group: "", method: "", search: "", month: getCurrentMonth() } });
+    }, [lockedBranchId]);
 
     const setToday = useCallback(() => {
         dispatch({

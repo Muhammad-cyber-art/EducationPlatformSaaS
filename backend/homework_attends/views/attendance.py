@@ -15,7 +15,7 @@ from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
 from openpyxl.utils import get_column_letter
 from datetime import timedelta
 
-from homework_attends.models import Attendance
+from homework_attends.models import Attendance, LessonNote
 from groups.models import Group
 from homework_attends.serializers import AttendanceSerializer, AttendanceEditSerializer
 from homework_attends.services import (
@@ -41,8 +41,8 @@ class AttendanceViewSet(viewsets.ModelViewSet):
     http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
 
     def get_permissions(self):
-        """Monthly report va student_monthly uchun autentifikatsiya majburiy"""
-        if self.action in ['monthly_report', 'student_monthly']:
+        """Monthly report, student_monthly va lesson_note uchun autentifikatsiya majburiy"""
+        if self.action in ['monthly_report', 'student_monthly', 'lesson_note']:
             return [IsAuthenticated()]
         return super().get_permissions()
 
@@ -98,6 +98,10 @@ class AttendanceViewSet(viewsets.ModelViewSet):
         enrollments = {row.student_id: row for row in GroupEnrollment.objects.filter(group=group, student__in=students)}
         payments = {row['student_id']: row for row in Payment.objects.filter(
             group=group, student__in=students, month=day.replace(day=1)).values('id', 'student_id', 'is_paid')}
+        lesson_notes = {
+            row.student_id: row
+            for row in LessonNote.objects.filter(group=group, date=day, student__in=students).select_related('updated_by')
+        }
         context = {'request': request, 'payment_map': payments,
                    'enrollment_map': {pk: row.joined_at.isoformat() for pk, row in enrollments.items()},
                    'frozen_map': {pk: {'is_frozen': False} for pk in eligible}}
@@ -118,7 +122,92 @@ class AttendanceViewSet(viewsets.ModelViewSet):
             row['is_current_member'] = row['id'] in current_members
             membership = enrollments.get(row['id'])
             row['current_is_frozen'] = membership.is_frozen if membership else row['is_frozen']
+            note_obj = lesson_notes.get(row['id'])
+            row['lesson_note'] = note_obj.note if note_obj else ""
+            row['lesson_note_date'] = str(day)
+            row['lesson_note_updated_at'] = note_obj.updated_at.isoformat() if note_obj else None
         return Response({'date': str(day), 'students': result})
+
+    @action(detail=False, methods=['post', 'patch'], url_path='lesson-note', permission_classes=[IsAuthenticated])
+    def lesson_note(self, request):
+        """Muayyan dars sanasi va guruh bo'yicha o'quvchi izohini saqlash / yangilash / tozalash."""
+        from groups.models import Student
+
+        student_id = request.data.get('student_id')
+        group_id = request.data.get('group_id')
+        date_str = request.data.get('date')
+        raw_note = request.data.get('note', '')
+
+        if not student_id or not group_id or not date_str:
+            return Response(
+                {"detail": "student_id, group_id va date maydonlari majburiy."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            lesson_date = date_type.fromisoformat(str(date_str))
+        except (ValueError, TypeError):
+            return Response(
+                {"detail": "Sana YYYY-MM-DD formatida bo‘lishi kerak."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        group = get_object_or_404(Group, id=group_id)
+        if not self._user_can_access_group(request.user, group):
+            return Response(
+                {"detail": "Sizda ushbu guruh uchun izoh yozish huquqi yo‘q."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        student = Student.objects.filter(
+            Q(pk=student_id)
+            & (Q(group=group) | Q(enrollments__group=group) | Q(attendances__group=group))
+        ).distinct().first()
+        if not student:
+            return Response(
+                {"detail": "O‘quvchi ushbu guruhda topilmadi."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        cleaned_note = str(raw_note or '').strip()
+        if not cleaned_note:
+            LessonNote.objects.filter(student=student, group=group, date=lesson_date).delete()
+            return Response({
+                "student_id": student.id,
+                "group_id": group.id,
+                "date": str(lesson_date),
+                "note": "",
+                "updated_at": None,
+                "updated_by": None,
+            })
+
+        note_obj, created = LessonNote.objects.get_or_create(
+            student=student,
+            group=group,
+            date=lesson_date,
+            defaults={
+                "note": cleaned_note,
+                "created_by": request.user,
+                "updated_by": request.user,
+            },
+        )
+        if not created:
+            note_obj.note = cleaned_note
+            note_obj.updated_by = request.user
+            note_obj.save(update_fields=["note", "updated_by", "updated_at"])
+
+        updated_by_name = (
+            f"{request.user.first_name} {request.user.last_name}".strip()
+            or request.user.username
+        )
+        return Response({
+            "student_id": student.id,
+            "group_id": group.id,
+            "date": str(lesson_date),
+            "note": note_obj.note,
+            "updated_at": note_obj.updated_at.isoformat(),
+            "updated_by": updated_by_name,
+        })
 
     @action(detail=False, methods=['get'])
     def weekly_report(self, request):

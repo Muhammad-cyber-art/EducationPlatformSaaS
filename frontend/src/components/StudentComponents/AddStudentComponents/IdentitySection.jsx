@@ -3,22 +3,6 @@ import { ArrowLeft, Camera, X, FileText } from 'lucide-react';
 
 const IdentitySection = ({ navigate, hasGroupId, paramGroupId, preview, handleImageChange, removeImage, notes, handleChange }) => (
   <div className="lg:col-span-4 space-y-6">
-    <div className="lux-card">
-      <div className="flex items-center gap-4 mb-2">
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="p-3 bg-[var(--gold-dim)] text-[var(--gold)] rounded-xl border border-[var(--gold)]/20 hover:scale-105 active:scale-95 transition-all outline-none"
-        >
-          <ArrowLeft size={18} />
-        </button>
-        <div className="h-0.5 w-12 bg-[var(--gold)] opacity-30"></div>
-      </div>
-      <h1 className="gold-text !text-4xl">Yangi <br /> O'quvchi</h1>
-      <p className="text-[10px] font-black text-[var(--text-muted)] capitalize tracking-[0.4em] mt-3">
-        {hasGroupId ? `Guruh ID: #${paramGroupId}` : "Guruh tanlanmagan"}
-      </p>
-    </div>
 
     <div className="lux-card flex flex-col items-center py-10">
       <div className="relative group">

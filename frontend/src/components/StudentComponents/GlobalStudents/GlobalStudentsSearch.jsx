@@ -1,42 +1,40 @@
-import React from"react";
-import { Search, Loader2, Filter } from"lucide-react";
-import { useNavigate } from "react-router-dom";
+import React from "react";
+import { Search, Loader2, X } from "lucide-react";
 
 const GlobalStudentsSearch = ({ searchTerm, setSearchTerm, loading }) => {
- const navigate = useNavigate();
- return (
- <div className="lux-card" style={{ marginBottom:'32px', padding:'12px 24px' }}>
- <div style={{ display:'flex', alignItems:'center', gap:'16px' }}>
- <div style={{ position:'relative', flex: 1 }}>
- {loading ? (
- <Loader2 size={18} className="animate-spin" style={{ position:'absolute', left:'16px', top:'50%', transform:'translateY(-50%)', color:'var(--gold)' }} />
- ) : (
- <Search size={18} style={{ position:'absolute', left:'16px', top:'50%', transform:'translateY(-50%)', color:'var(--text-secondary)' }} />
- )}
- <input
- className="lux-input w-full"
- value={searchTerm}
- onChange={(e) => setSearchTerm(e.target.value)}
- placeholder="Ism yoki tel orqali qidiruv..."
- style={{ paddingLeft:'48px', border:'none', background:'transparent' }}
- />
- </div>
- <div style={{ height: '30px', width: '1px', background: 'var(--border-glass)' }}></div>
- {!window.location.pathname.includes('special-students') && (
-   <button 
-     className="lux-nav-item flex items-center gap-2 !border-[var(--gold)]/30 !text-[var(--gold)] hover:!bg-[var(--gold)]/10" 
-     style={{ margin: 0, padding: '8px 16px' }}
-     onClick={() => navigate('special-students')}
-   >
-     <span className="text-[10px] font-black capitalize tracking-widest">Maxsus O'quvchilar</span>
-   </button>
- )}
- <button className="lux-nav-item flex items-center gap-2" style={{ border: 'none', margin: 0, padding: '8px 16px' }}>
- <Filter size={16} /> <span className="text-[10px] font-black capitalize tracking-widest">Filtr</span>
- </button>
- </div>
- </div>
- );
+  return (
+    <div className="mb-6 w-full">
+      <div className="w-full flex items-center gap-2.5 px-4 py-2.5 sm:py-3 rounded-2xl bg-[var(--bg-panel)] border border-[var(--border-glass)] focus-within:border-[var(--gold)] shadow-lg transition-all">
+        <input
+          type="text"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          placeholder="Ism yoki telefon raqami bo'yicha qidirish..."
+          className="flex-1 min-w-0 !p-0 !border-0 !bg-transparent !shadow-none text-sm font-bold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-0"
+        />
+
+        <div className="flex items-center gap-2 shrink-0">
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm("")}
+              aria-label="Qidiruvni tozalash"
+              className="w-8 h-8 !p-0 rounded-xl bg-[var(--bg-void)] border border-[var(--border-glass)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--gold)]/40 flex items-center justify-center transition-all"
+            >
+              <X size={15} className="shrink-0" />
+            </button>
+          )}
+          <div className="w-8 h-8 rounded-xl bg-[var(--gold-dim)] border border-[var(--gold)]/25 flex items-center justify-center text-[var(--gold)] pointer-events-none shrink-0">
+            {loading ? (
+              <Loader2 size={16} className="animate-spin shrink-0" />
+            ) : (
+              <Search size={16} className="shrink-0" />
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default GlobalStudentsSearch;

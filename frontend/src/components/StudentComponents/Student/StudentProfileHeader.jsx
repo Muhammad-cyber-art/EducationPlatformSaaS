@@ -1,5 +1,6 @@
 import React from "react";
 import { User, Camera, ShieldCheck, Activity, Send, Phone, Clock, Unplug, Snowflake } from "lucide-react";
+import { formatPhoneForDisplayAndTel } from "../../../utils/phoneUtils";
 import { getPaymentStatus } from "./paymentStatus";
 
 const StudentProfileHeader = ({
@@ -103,15 +104,24 @@ const StudentProfileHeader = ({
 
         {/* Contact Group */}
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
-          {!isEditing && studentData?.phone && (
-            <a 
-              href={`tel:${studentData.phone}`}
-              className="flex items-center gap-2 text-[var(--text-secondary)] text-xs sm:text-sm font-bold bg-[var(--bg-panel)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-panel)] transition-colors px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl border border-[var(--border-glass)] shadow-sm group"
-            >
-              <Phone size={14} className="opacity-70 group-hover:opacity-100" />
-              <span className="tracking-wide">{studentData.phone}</span>
-            </a>
-          )}
+          {!isEditing && studentData?.phone && (() => {
+            const phoneInfo = formatPhoneForDisplayAndTel(studentData.phone);
+            return phoneInfo.href ? (
+              <a
+                href={phoneInfo.href}
+                title={`Qo'ng'iroq qilish: ${phoneInfo.display}`}
+                className="flex items-center gap-2 text-[var(--text-primary)] text-xs sm:text-sm font-bold font-mono bg-[var(--bg-panel)] hover:border-[var(--gold)]/60 hover:text-[var(--gold)] transition-all px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl border border-[var(--border-glass)] shadow-sm active:scale-95 group"
+              >
+                <Phone size={14} className="text-[var(--gold)] opacity-80 group-hover:opacity-100 shrink-0" />
+                <span className="tracking-wide">{phoneInfo.display}</span>
+              </a>
+            ) : (
+              <div className="flex items-center gap-2 text-[var(--text-secondary)] text-xs sm:text-sm font-bold font-mono bg-[var(--bg-panel)] px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl border border-[var(--border-glass)] shadow-sm">
+                <Phone size={14} className="opacity-60 shrink-0" />
+                <span className="tracking-wide">{phoneInfo.display}</span>
+              </div>
+            );
+          })()}
 
           {!isEditing && (studentData?.telegram_id || studentData?.parent_telegram_id) && (
             <div className="flex items-center gap-2">

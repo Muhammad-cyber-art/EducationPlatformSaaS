@@ -144,3 +144,89 @@ class HomeworkAttendsTests(APITestCase):
         })
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
+    def test_date_scoped_lesson_notes_for_roster_and_student_monthly(self):
+        from datetime import timedelta
+        from homework_attends.models import Attendance, LessonNote
+
+        today = timezone.localdate()
+        # Same month day (day 1 if today.day > 1, else day 2) so both stay inside current month
+        other_date = today.replace(day=1) if today.day > 1 else today + timedelta(days=1)
+
+        note_url = reverse('attendance-lesson-note')
+        roster_url = reverse('attendance-roster')
+        monthly_url = reverse('attendance-student-monthly')
+
+        # 1. Mentor writes a note for today
+        self.client.force_authenticate(user=self.mentor)
+        res = self.client.post(note_url, {
+            'student_id': self.student1.id,
+            'group_id': self.group.id,
+            'date': str(today),
+            'note': 'Bugun uydagilari javob oldi',
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['note'], 'Bugun uydagilari javob oldi')
+
+        # 2. Roster on today shows today's note; roster on other_date does NOT leak today's note
+        today_roster = self.client.get(roster_url, {'group_id': self.group.id, 'date': str(today)})
+        self.assertEqual(today_roster.status_code, status.HTTP_200_OK)
+        s1_today = next(s for s in today_roster.data['students'] if s['id'] == self.student1.id)
+        self.assertEqual(s1_today['lesson_note'], 'Bugun uydagilari javob oldi')
+
+        other_roster = self.client.get(roster_url, {'group_id': self.group.id, 'date': str(other_date)})
+        self.assertEqual(other_roster.status_code, status.HTTP_200_OK)
+        s1_other = next(s for s in other_roster.data['students'] if s['id'] == self.student1.id)
+        self.assertEqual(s1_other['lesson_note'], '')
+
+        # 3. Absent attendance on other_date + note for other_date
+        Attendance.objects.create(
+            student=self.student1,
+            group=self.group,
+            date=other_date,
+            is_present=False,
+            marked_by=self.mentor,
+        )
+        res_other = self.client.post(note_url, {
+            'student_id': self.student1.id,
+            'group_id': self.group.id,
+            'date': str(other_date),
+            'note': 'Kasal bo‘lib qoldi',
+        }, format='json')
+        self.assertEqual(res_other.status_code, status.HTTP_200_OK)
+
+        # 4. Student monthly calendar endpoint returns note on both dates cleanly
+        monthly_res = self.client.get(monthly_url, {
+            'student_id': self.student1.id,
+            'year': today.year,
+            'month': today.month,
+        })
+        self.assertEqual(monthly_res.status_code, status.HTTP_200_OK)
+        days_map = {d['date']: d for d in monthly_res.data['days']}
+        self.assertEqual(days_map[str(today)]['note'], 'Bugun uydagilari javob oldi')
+        self.assertEqual(days_map[str(other_date)]['status'], 'absent')
+        self.assertEqual(days_map[str(other_date)]['note'], 'Kasal bo‘lib qoldi')
+        self.assertEqual(days_map[str(other_date)]['notes'][0]['group_name'], self.group.name)
+
+        # 5. Clearing note removes LessonNote row without altering Attendance
+        clear_res = self.client.post(note_url, {
+            'student_id': self.student1.id,
+            'group_id': self.group.id,
+            'date': str(today),
+            'note': '   ',
+        }, format='json')
+        self.assertEqual(clear_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(clear_res.data['note'], '')
+        self.assertFalse(LessonNote.objects.filter(student=self.student1, group=self.group, date=today).exists())
+
+        # 6. Cross-branch outsider receives 403
+        branch2 = Branch.objects.create(name="Buxoro")
+        outsider = User.objects.create_user(username='outsider_adm', password='pw', role='admin', branch=branch2)
+        self.client.force_authenticate(user=outsider)
+        forbidden_res = self.client.post(note_url, {
+            'student_id': self.student1.id,
+            'group_id': self.group.id,
+            'date': str(other_date),
+            'note': 'Hujum',
+        }, format='json')
+        self.assertEqual(forbidden_res.status_code, status.HTTP_403_FORBIDDEN)
+

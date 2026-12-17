@@ -141,6 +141,43 @@ class RegisterViewSet(ModelViewSet):
         from archivebase.services import send_to_archive
         send_to_archive(instance, request_user=self.request.user, reason=reason)
 
+    @action(detail=False, methods=['get'], url_path='check-username')
+    def check_username(self, request):
+        """Yangi foydalanuvchi yaratishda/tahrirlashda username bandligini bazadan tekshirish."""
+        if request.user.role not in ('super_admin', 'admin'):
+            raise PermissionDenied("Bu amal uchun ruxsatingiz yo'q.")
+
+        username = (request.query_params.get('username') or '').strip()
+        if not username:
+            return Response(
+                {
+                    "username": "",
+                    "exists": False,
+                    "available": False,
+                    "message": "Username kiritilmagan.",
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        qs = UserModel.objects.filter(username__iexact=username)
+        exclude_id = request.query_params.get('exclude_id')
+        if exclude_id:
+            try:
+                qs = qs.exclude(pk=int(exclude_id))
+            except (TypeError, ValueError):
+                pass
+
+        exists = qs.exists()
+        return Response(
+            {
+                "username": username,
+                "exists": exists,
+                "available": not exists,
+                "message": "Bu username allaqachon mavjud." if exists else "Username bo'sh.",
+            },
+            status=status.HTTP_200_OK,
+        )
+
     @action(detail=True, methods=['post'], url_path='remove-from-branch')
     def remove_from_branch(self, request, pk=None):
         """

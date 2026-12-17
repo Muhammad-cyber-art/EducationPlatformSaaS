@@ -75,6 +75,25 @@ export default function GroupDetailPage() {
   // Oy navigatsiyasi uchun state
   const [selectedMonth, setSelectedMonth] = useState(todayObj.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(todayObj.getFullYear());
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("group_sidebar_collapsed") === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleSidebar = useCallback(() => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("group_sidebar_collapsed", String(next));
+      } catch {
+        // Ignore storage quota / privacy mode errors
+      }
+      return next;
+    });
+  }, []);
 
   const [uiState, uiDispatch] = useReducer(uiReducer, {
     ...initialUIState,
@@ -357,7 +376,7 @@ export default function GroupDetailPage() {
   if (isGroupError) return <div className="p-10 text-red-500">Guruh ma'lumotlarini yuklashda xatolik!</div>;
 
   return (
-    <div className="w-full p-3 sm:p-6 space-y-6 animate-lux-fade pb-20">
+    <div className="w-full max-w-full overflow-x-hidden p-2.5 sm:p-6 space-y-5 sm:space-y-6 animate-lux-fade pb-24 md:pb-20">
       <GroupHeader
         {...{ isEditing, editData, groupinfo, showMenu, isGroupLogicActive, navigate, uiDispatch, handleDelete }}
         branchID={branchID.currentBranchId}
@@ -367,14 +386,16 @@ export default function GroupDetailPage() {
       {isEditing ? (
         <GroupEditForm {...{ editData, mentors, uiDispatch, handleUpdate }} />
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 lg:gap-10">
+        <div className="flex flex-col xl:flex-row items-stretch xl:items-start gap-4 lg:gap-6 min-w-0">
           <GroupSidebar
             {...{ groupinfo, botStats, isGroupLogicActive, uiDispatch, handleRemoveMentor, handleDownloadMonthlyReport }}
             primaryColor={groupinfo.color || '#b8860b'}
+            isCollapsed={isSidebarCollapsed}
+            onToggleCollapse={handleToggleSidebar}
             {...permissions}
           />
 
-          <div className="xl:col-span-10 space-y-6">
+          <div className="flex-1 w-full min-w-0 space-y-6 transition-all duration-300">
             <AttendanceSection
               {...{
                 group_id, groupinfo, groupStudents, filteredStudents, selectedDate, availableDates, lessonDates,

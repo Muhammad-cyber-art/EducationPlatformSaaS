@@ -25,24 +25,24 @@ const playPremiumChime = () => {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         if (!AudioContext) return;
         const ctx = new AudioContext();
-        
+
         const playTone = (freq, startTime, duration) => {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             osc.type = "sine";
             osc.frequency.setValueAtTime(freq, startTime);
-            
+
             // Soft professional audio level
             gain.gain.setValueAtTime(0.12, startTime);
             gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-            
+
             osc.connect(gain);
             gain.connect(ctx.destination);
-            
+
             osc.start(startTime);
             osc.stop(startTime + duration);
         };
-        
+
         const now = ctx.currentTime;
         // Scientific golden arpeggio chord (E5, G#5, B5)
         playTone(659.25, now, 1.0);
@@ -68,10 +68,10 @@ export default function AdminPanel() {
 
     const searchQuery = useSelector((state) => state.mentor?.searchQuery || "");
     const isSearchable = location.pathname.includes("groups") ||
-                         location.pathname.includes("mentors") ||
-                         location.pathname.includes("archive") ||
-                         location.pathname.includes("waiting") ||
-                         location.pathname.includes("all_students");
+        location.pathname.includes("mentors") ||
+        location.pathname.includes("archive") ||
+        location.pathname.includes("waiting") ||
+        location.pathname.includes("all_students");
 
     const getSearchPlaceholder = () => {
         const path = location.pathname;
@@ -188,7 +188,7 @@ export default function AdminPanel() {
             link.remove();
             window.URL.revokeObjectURL(url);
             toast.success("Kunlik hisobot muvaffaqiyatli yuklandi.");
-            
+
             // Re-fetch pending status immediately to clear alarm
             setTimeout(fetchNotifications, 1000);
         } catch (error) {
@@ -204,9 +204,9 @@ export default function AdminPanel() {
         try {
             const today = new Date();
             const response = await api.get('/reports/monthly-finance/', {
-                params: { 
-                    year: today.getFullYear(), 
-                    month: today.getMonth() + 1 
+                params: {
+                    year: today.getFullYear(),
+                    month: today.getMonth() + 1
                 },
                 responseType: 'blob',
             });
@@ -219,7 +219,7 @@ export default function AdminPanel() {
             link.remove();
             window.URL.revokeObjectURL(url);
             toast.success("Oylik moliya hisoboti muvaffaqiyatli yuklandi.");
-            
+
             // Re-fetch pending status immediately to clear alarm
             setTimeout(fetchNotifications, 1000);
         } catch (error) {
@@ -278,17 +278,6 @@ export default function AdminPanel() {
         }
     };
 
-    const getPageTitle = () => {
-        const path = location.pathname;
-        if (path === "/admin") return "Asosiy";
-        if (path.includes("groups")) return "Guruhlar";
-        if (path.includes("timetable")) return "Dars Jadvali";
-        if (path.includes("mentors")) return "O'qituvchilar";
-        if (path.includes("all_students")) return "O'quvchilar ro'yxati";
-        if (path.includes("archive")) return "Arxiv";
-        if (path.includes("profile")) return "Profil sozalamalari";
-        return "Boshqaruv paneli";
-    };
 
     const hasPendingNotification = pendingNotifications.pending_daily || pendingNotifications.pending_monthly;
 
@@ -299,9 +288,7 @@ export default function AdminPanel() {
             <div className="lux-content">
                 <header className="lux-header px-6 h-14 flex items-center justify-between border-b border-[var(--border-glass)] bg-[var(--bg-void)] sticky top-0 z-50" style={{ background: 'var(--bg-void)' }}>
                     <div className="flex items-center gap-4">
-                        <h2 className="m-0 text-sm md:text-base text-[var(--text-primary)] font-semibold tracking-tight">
-                            {getPageTitle()}
-                        </h2>
+
                     </div>
 
                     <div className="flex items-center gap-3">
@@ -339,17 +326,18 @@ export default function AdminPanel() {
                         {/* Notifications Bell */}
                         <div className="relative">
                             <button
+                                type="button"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     dispatch(toggleNotification());
                                 }}
-                                className={`w-9 h-9 rounded-xl bg-[var(--bg-panel)] border flex items-center justify-center cursor-pointer relative text-[var(--text-secondary)] hover:text-[var(--gold)] transition-all ${
-                                    hasPendingNotification ? 'border-red-500/40 text-red-500 animate-pulse' : 'border-[var(--border-glass)]'
-                                }`}
+                                aria-label="Bildirishnomalar"
+                                className={`w-9 h-9 !p-0 rounded-xl bg-[var(--bg-panel)] border flex items-center justify-center cursor-pointer relative shrink-0 text-[var(--text-secondary)] hover:text-[var(--gold)] transition-all ${hasPendingNotification ? 'border-red-500/40 text-red-500 animate-pulse' : 'border-[var(--border-glass)]'
+                                    }`}
                             >
-                                <Bell size={16} />
+                                <Bell size={18} className="w-[18px] h-[18px] shrink-0" />
                                 {hasPendingNotification && (
-                                    <div className="absolute top-2.5 right-2.5 w-2.5 h-2.5 rounded-full bg-red-500 border-2 border-[var(--bg-panel)] animate-ping"></div>
+                                    <div className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-red-500 border-2 border-[var(--bg-panel)] animate-ping"></div>
                                 )}
                             </button>
 
@@ -365,7 +353,7 @@ export default function AdminPanel() {
                                         )}
                                     </div>
                                     <div className="p-2 space-y-2">
-                                        
+
                                         {/* DAILY EXCEL PENDING NOTIFICATION */}
                                         {pendingNotifications.pending_daily && (
                                             <button
